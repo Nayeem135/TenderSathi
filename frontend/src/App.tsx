@@ -4,11 +4,14 @@ import { Navigate, Route, Routes } from "react-router-dom";
 
 import { ProtectedRoute } from "./auth";
 import Layout from "./components/Layout";
+import AboutPage from "./pages/AboutPage";
 import DashboardPage from "./pages/DashboardPage";
+import DiscoverPage from "./pages/DiscoverPage";
 import LoginPage from "./pages/LoginPage";
 import ProfilePage from "./pages/ProfilePage";
 import RegisterPage from "./pages/RegisterPage";
 import ReportPage from "./pages/ReportPage";
+import SavedPage from "./pages/SavedPage";
 import TendersPage from "./pages/TendersPage";
 
 export default function App() {
@@ -23,10 +26,13 @@ export default function App() {
       <Route element={<ProtectedRoute />}>
         <Route element={<Layout />}>
           <Route path="/" element={<DashboardPage />} />
+          <Route path="/discover" element={<DiscoverPage />} />
+          <Route path="/saved" element={<SavedPage />} />
           <Route path="/tenders" element={<TendersPage />} />
           {/* :tenderId is a placeholder; /tenders/7/report shows tender 7. */}
           <Route path="/tenders/:tenderId/report" element={<ReportPage />} />
           <Route path="/profile" element={<ProfilePage />} />
+          <Route path="/about" element={<AboutPage />} />
         </Route>
       </Route>
 
