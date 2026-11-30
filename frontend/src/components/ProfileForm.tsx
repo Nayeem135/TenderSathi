@@ -1,6 +1,6 @@
 // ProfileForm: loads the firm's saved profile, lets the user edit it, and
 // saves it (FR-02).
-import { Landmark, Save, Wallet } from "lucide-react";
+import { Save } from "lucide-react";
 import { useEffect, useState, type ChangeEvent, type FormEvent } from "react";
 import { toast } from "sonner";
 
@@ -117,7 +117,7 @@ export default function ProfileForm() {
       const stored = await saveProfile(toInput(form));
       setForm(toForm(stored)); // show exactly what the server stored
       setSaved(stored);
-      toast.success("Profile saved", { description: "New analyses will use these details." });
+      toast.success("Profile saved", { description: "Your next check will use these figures." });
     } catch (error) {
       if (error instanceof ApiError) {
         setErrors(error.fieldErrors); // the server's own message per field
@@ -148,7 +148,7 @@ export default function ProfileForm() {
         = <span className="font-medium text-fg-2">{words}</span>
       </>
     ) : (
-      `Full amount in taka, for example ${example}`
+      `In taka, e.g. ${example}`
     );
   };
 
@@ -157,13 +157,13 @@ export default function ProfileForm() {
   return (
     <form onSubmit={handleSubmit} noValidate className="space-y-6">
       {/* How much of the profile is filled in. */}
-      <div className="rounded-xl border border-line bg-surface p-5 shadow-sm">
+      <div className="rounded-lg border border-line bg-surface p-5">
         <div className="flex items-center justify-between gap-3 text-sm">
-          <p className="font-medium text-fg">Profile completeness</p>
-          <p className="font-semibold text-fg tabular-nums">{completeness}%</p>
+          <p className="font-medium text-fg">Filled in</p>
+          <p className="figures text-fg">{completeness}%</p>
         </div>
         <div
-          className="mt-3 h-2 overflow-hidden rounded-full bg-surface-subtle"
+          className="mt-3 h-1.5 overflow-hidden rounded-sm bg-surface-subtle"
           role="progressbar"
           aria-label="Profile completeness"
           aria-valuenow={completeness}
@@ -171,21 +171,20 @@ export default function ProfileForm() {
           aria-valuemax={100}
         >
           <div
-            className={`h-full rounded-full transition-all ${completeness === 100 ? "bg-green-600" : "bg-brand-600"}`}
+            className="h-full bg-brand-600 transition-all dark:bg-brand-400"
             style={{ width: `${completeness}%` }}
           />
         </div>
         <p className="mt-2 text-sm text-fg-4">
           {completeness === 100
-            ? "Everything is filled in. Tender checks will be as accurate as possible."
-            : "Missing details are marked \"Needs review\" in reports. Fill in everything for the best results."}
+            ? "All done. Your reports will be as accurate as they can be."
+            : "Almost there. Any condition that relies on an empty field is marked \"Needs review\", so fill in what you can."}
         </p>
       </div>
 
       <Card
         title="Business details"
-        description="Your registration details. Used for licence, TIN and VAT conditions."
-        icon={<Landmark aria-hidden="true" className="size-5" />}
+        description="As shown on your trade licence and tax certificates."
       >
         {/* Two columns on a wide screen, one on a phone. */}
         <div className="grid gap-5 sm:grid-cols-2">
@@ -195,7 +194,8 @@ export default function ProfileForm() {
             value={form.business_type}
             onChange={handleChange}
             error={errors.business_type}
-            placeholder="e.g. Civil construction"
+            placeholder="Civil construction"
+            hint="The kind of work your firm mainly does."
           />
           <Field
             label="Trade licence number"
@@ -211,7 +211,7 @@ export default function ProfileForm() {
             value={form.tin}
             onChange={handleChange}
             error={errors.tin}
-            hint="Tax identification number"
+            hint="Your 12-digit e-TIN."
           />
           <Field
             label="VAT registration number"
@@ -219,15 +219,14 @@ export default function ProfileForm() {
             value={form.vat_reg}
             onChange={handleChange}
             error={errors.vat_reg}
-            hint="BIN / VAT registration"
+            hint="Your BIN, as shown on the VAT certificate."
           />
         </div>
       </Card>
 
       <Card
         title="Financial capacity and experience"
-        description="Compared directly with the turnover, liquid asset and experience conditions in each tender."
-        icon={<Wallet aria-hidden="true" className="size-5" />}
+        description="Take these from your most recent audited statements and bank solvency certificate."
       >
         <div className="grid gap-5 sm:grid-cols-2">
           <Field
@@ -257,7 +256,7 @@ export default function ProfileForm() {
             value={form.years_of_experience}
             onChange={handleChange}
             error={errors.years_of_experience}
-            hint="How long the firm has worked in this field"
+            hint="Count from the year the firm was first registered."
           />
         </div>
       </Card>

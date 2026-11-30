@@ -1,6 +1,6 @@
 // UploadTenderForm: picks a PDF (by dragging it onto the box or clicking to
 // choose one), checks it, and uploads it (FR-09).
-import { FileText, UploadCloud, X } from "lucide-react";
+import { FileText, X } from "lucide-react";
 import { useRef, useState, type DragEvent, type FormEvent } from "react";
 
 import { ApiError, errorMessage, MAX_UPLOAD_MB, uploadTender, type Tender } from "../api";
@@ -16,11 +16,11 @@ type UploadTenderFormProps = {
 
 // Returns an error message for a file that should not be uploaded, or "".
 function checkFile(file: File | null): string {
-  if (file === null) return "Choose a PDF file to upload.";
+  if (file === null) return "Choose a PDF first.";
   const isPdf = file.type === "application/pdf" || file.name.toLowerCase().endsWith(".pdf");
-  if (!isPdf) return "Only PDF files can be uploaded.";
+  if (!isPdf) return "That file is not a PDF. Upload the tender document as a PDF.";
   if (file.size > MAX_UPLOAD_MB * 1024 * 1024) {
-    return `The file is too large. The limit is ${MAX_UPLOAD_MB} MB.`;
+    return `This file is over the ${MAX_UPLOAD_MB} MB limit.`;
   }
   return "";
 }
@@ -94,7 +94,7 @@ export default function UploadTenderForm({ onUploaded }: UploadTenderFormProps) 
         onDragLeave={() => setIsDragging(false)}
         onDrop={handleDrop}
         className={
-          "flex cursor-pointer flex-col items-center justify-center rounded-xl border-2 border-dashed px-6 py-8 text-center transition-colors " +
+          "flex cursor-pointer flex-col items-center justify-center rounded-md border border-dashed px-6 py-7 text-center transition-colors " +
           "has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-brand-600 " +
           (fileError
             ? "border-red-300 dark:border-red-500/40 bg-red-50/50 dark:bg-red-500/5"
@@ -103,13 +103,10 @@ export default function UploadTenderForm({ onUploaded }: UploadTenderFormProps) 
               : "border-line-strong bg-surface-muted hover:border-brand-500 hover:bg-accent-soft/50")
         }
       >
-        <span className="flex size-12 items-center justify-center rounded-full bg-surface text-accent shadow-sm ring-1 ring-line">
-          <UploadCloud aria-hidden="true" className="size-6" />
+        <span className="text-sm text-fg-2">
+          Drop the PDF here or <span className="font-medium text-accent underline underline-offset-2">browse</span>
         </span>
-        <span className="mt-3 font-medium text-fg">
-          <span className="text-accent">Click to choose a PDF</span> or drag it here
-        </span>
-        <span className="mt-1 text-sm text-fg-4">PDF only, up to {MAX_UPLOAD_MB} MB</span>
+        <span className="mt-1 text-xs text-fg-4">PDF, up to {MAX_UPLOAD_MB} MB</span>
         <input
           ref={inputRef}
           id="tender-file"
@@ -131,8 +128,8 @@ export default function UploadTenderForm({ onUploaded }: UploadTenderFormProps) 
 
       {/* The chosen file, with a button to remove it. */}
       {file && !fileError && (
-        <div className="flex items-center gap-3 rounded-lg border border-line bg-surface px-3 py-2.5">
-          <FileText aria-hidden="true" className="size-5 shrink-0 text-red-600 dark:text-red-400" />
+        <div className="flex items-center gap-3 rounded-md border border-line bg-surface px-3 py-2.5">
+          <FileText aria-hidden="true" className="size-5 shrink-0 text-fg-4" strokeWidth={1.5} />
           <div className="min-w-0 flex-1">
             <p className="truncate text-sm font-medium text-fg">{file.name}</p>
             <p className="text-xs text-fg-4">{formatSize(file.size)}</p>
@@ -149,12 +146,12 @@ export default function UploadTenderForm({ onUploaded }: UploadTenderFormProps) 
       )}
 
       <Field
-        label="Title (optional)"
+        label="Title"
         name="title"
         value={title}
-        placeholder="e.g. Upazila road works, package 3"
+        placeholder="Upazila road works, package 3"
         onChange={(event) => setTitle(event.target.value)}
-        hint="Leave empty to use the file name."
+        hint="Optional. The file name is used if left blank."
       />
 
       <Message kind="error">{serverError}</Message>
@@ -162,10 +159,9 @@ export default function UploadTenderForm({ onUploaded }: UploadTenderFormProps) 
       <Button
         type="submit"
         isLoading={isUploading}
-        icon={<UploadCloud aria-hidden="true" className="size-4" />}
         className="w-full sm:w-auto"
       >
-        {isUploading ? "Uploading…" : "Upload tender"}
+        {isUploading ? "Uploading…" : "Upload"}
       </Button>
     </form>
   );

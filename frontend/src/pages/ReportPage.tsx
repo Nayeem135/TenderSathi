@@ -1,7 +1,7 @@
 // ReportPage: the eligibility report for one tender (FR-12 to FR-14).
 // A summary card on top, then every condition with its verdict and reason,
 // which can be filtered by verdict and printed.
-import { Download, FileSearch, Printer } from "lucide-react";
+import { Download, Printer } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { toast } from "sonner";
@@ -36,10 +36,10 @@ function SummaryCard({ results }: { results: ReportItem[] }) {
   const notMet = count("not_met");
   const verdict =
     notMet > 0
-      ? { text: `${notMet} condition${notMet === 1 ? " is" : "s are"} not met`, tone: "text-red-700 dark:text-red-400" }
+      ? { text: `${notMet} condition${notMet === 1 ? " is" : "s are"} not met. The firm does not qualify as things stand.`, tone: "text-red-700 dark:text-red-400" }
       : met === total
-        ? { text: "Every condition is met", tone: "text-green-700 dark:text-green-400" }
-        : { text: "No condition is failed, but some need review", tone: "text-amber-700 dark:text-amber-300" };
+        ? { text: "Every condition is met.", tone: "text-green-700 dark:text-green-400" }
+        : { text: "Nothing fails outright, but some items need checking by hand.", tone: "text-amber-700 dark:text-amber-300" };
 
   return (
     <Card>
@@ -56,8 +56,8 @@ function SummaryCard({ results }: { results: ReportItem[] }) {
           size={156}
         />
         <div className="min-w-0 flex-1">
-          <p className="text-sm font-medium text-fg-4">Eligibility summary</p>
-          <p className="mt-1 text-3xl font-semibold tracking-tight text-fg">
+          <p className="text-sm text-fg-4">Summary</p>
+          <p className="mt-1 text-2xl font-semibold text-fg">
             {met} of {total} conditions met
           </p>
           <p className={`mt-1 font-medium ${verdict.tone}`}>{verdict.text}</p>
@@ -66,15 +66,56 @@ function SummaryCard({ results }: { results: ReportItem[] }) {
             {(["met", "not_met", "needs_review"] as const).map((status) => (
               <li
                 key={status}
-                className="flex items-center justify-between rounded-lg bg-surface-muted px-3.5 py-2.5 ring-1 ring-line/70"
+                className="flex items-center justify-between rounded-md border border-line px-3 py-2"
               >
                 <StatusLabel status={status} />
-                <span className="text-lg font-semibold text-fg tabular-nums">{count(status)}</span>
+                <span className="figures text-lg text-fg">{count(status)}</span>
               </li>
             ))}
           </ul>
         </div>
       </div>
+    </Card>
+  );
+}
+
+// Plain advice on what to do about each kind of result.
+function NextSteps({ results }: { results: ReportItem[] }) {
+  const notMet = results.filter((item) => item.status === "not_met").length;
+  const review = results.filter((item) => item.status === "needs_review").length;
+  const tips: { title: string; text: string }[] = [];
+  if (notMet > 0) {
+    tips.push({
+      title: `Fix the ${notMet} "not met" item${notMet === 1 ? "" : "s"} first`,
+      text: "These decide whether your bid is accepted. Check that your profile figures are current; if they are, a joint venture or a bank credit line can often close the gap.",
+    });
+  }
+  if (review > 0) {
+    tips.push({
+      title: `Look over the ${review} item${review === 1 ? "" : "s"} marked "needs review"`,
+      text: "We couldn't decide these on our own. Open the tender at the page shown and confirm each one by hand. It usually takes a few minutes.",
+    });
+  }
+  tips.push({
+    title: "Keep a copy",
+    text: "Print the report or download the CSV to share with your bid team or accountant.",
+  });
+
+  return (
+    <Card title="What to do next">
+      <ol className="space-y-3">
+        {tips.map((tip, index) => (
+          <li key={tip.title} className="flex gap-3">
+            <span className="figures flex size-6 shrink-0 items-center justify-center rounded-full bg-accent-soft text-xs text-accent">
+              {index + 1}
+            </span>
+            <div>
+              <p className="text-sm font-medium text-fg">{tip.title}</p>
+              <p className="mt-0.5 text-sm text-fg-4">{tip.text}</p>
+            </div>
+          </li>
+        ))}
+      </ol>
     </Card>
   );
 }
@@ -137,17 +178,17 @@ export default function ReportPage() {
                   // In document order, like the tender itself.
                   const inOrder = [...results].sort((a, b) => a.id - b.id);
                   downloadCsv(csvFileName(tender?.title ?? ""), reportToCsv(inOrder));
-                  toast.success("Report exported", { description: "Open the CSV file in Excel or Google Sheets." });
+                  toast.success("CSV downloaded");
                 }}
               >
-                Export to Excel
+                Download CSV
               </Button>
               <Button
                 variant="secondary"
                 icon={<Printer aria-hidden="true" className="size-4" />}
                 onClick={() => window.print()}
               >
-                Print / Save as PDF
+                Print
               </Button>
             </>
           )
@@ -159,30 +200,30 @@ export default function ReportPage() {
       {isLoading ? (
         <div role="status" className="space-y-4">
           <span className="sr-only">Loading report…</span>
-          <Skeleton className="h-48 rounded-xl" />
-          <Skeleton className="h-32 rounded-xl" />
-          <Skeleton className="h-32 rounded-xl" />
+          <Skeleton className="h-48 rounded-lg" />
+          <Skeleton className="h-32 rounded-lg" />
+          <Skeleton className="h-32 rounded-lg" />
         </div>
       ) : error ? null : results.length === 0 ? (
         <Card>
           <EmptyState
-            icon={<FileSearch aria-hidden="true" className="size-6" />}
-            title="No report for this tender yet"
+            title="This tender has not been checked yet"
             action={
               <Link
                 to="/tenders"
-                className="inline-flex items-center rounded-lg bg-brand-700 px-4 py-2 text-sm font-medium text-white hover:bg-brand-800"
+                className="inline-flex items-center rounded-md bg-brand-700 px-4 py-2 text-sm font-medium text-white hover:bg-brand-800 dark:bg-brand-500"
               >
-                Go to tenders
+                Back to tenders
               </Link>
             }
           >
-            Go back to the tenders page and click "Analyze" on this tender first.
+            Run the check from the Tenders page and the report will appear here.
           </EmptyState>
         </Card>
       ) : (
         <div className="space-y-6">
           <SummaryCard results={results} />
+          <NextSteps results={results} />
 
           <section aria-labelledby="conditions-heading">
             <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
@@ -191,7 +232,7 @@ export default function ReportPage() {
               </h2>
               {/* Filter buttons. aria-pressed tells screen readers which is on. */}
               <div
-                className="no-print flex max-w-full gap-1 overflow-x-auto rounded-lg bg-surface-subtle p-1 whitespace-nowrap"
+                className="no-print flex max-w-full overflow-x-auto rounded-md border border-line-strong whitespace-nowrap"
                 role="group"
                 aria-label="Show"
               >
@@ -204,13 +245,13 @@ export default function ReportPage() {
                       aria-pressed={filter === value}
                       onClick={() => setFilter(value)}
                       className={
-                        "rounded-md px-3 py-1.5 text-sm font-medium transition-colors " +
+                        "border-l border-line-strong px-3 py-1.5 text-sm transition-colors first:border-l-0 " +
                         (filter === value
-                          ? "bg-surface text-fg shadow-sm"
-                          : "text-fg-3 hover:text-fg")
+                          ? "bg-surface-subtle font-medium text-fg"
+                          : "bg-surface text-fg-3 hover:text-fg")
                       }
                     >
-                      {label} <span className="text-fg-5 tabular-nums">{number}</span>
+                      {label} <span className="figures text-fg-5">{number}</span>
                     </button>
                   );
                 })}
@@ -219,28 +260,26 @@ export default function ReportPage() {
 
             {shown.length === 0 ? (
               <Card>
-                <p className="text-center text-fg-4">No conditions with this result.</p>
+                <p className="text-sm text-fg-4">No conditions with this result. Good news, or try another filter.</p>
               </Card>
             ) : (
-              <ul className="space-y-3">
+              <ul className="divide-y divide-line rounded-lg border border-line bg-surface">
                 {shown.map((item) => (
                   <li
                     key={item.id}
-                    className={`rounded-xl border border-l-4 border-line bg-surface p-5 shadow-sm transition-shadow hover:shadow-md break-inside-avoid ${STATUS_LOOKS[item.status]?.accent ?? ""}`}
+                    className={`border-l-[3px] px-5 py-4 break-inside-avoid ${STATUS_LOOKS[item.status]?.accent ?? ""}`}
                   >
                     <div className="flex flex-wrap items-start justify-between gap-3">
                       <div className="flex flex-wrap items-center gap-2 text-sm text-fg-4">
-                        <span className="rounded-md bg-surface-subtle px-2 py-0.5 text-xs font-medium text-fg-2">
-                          {formatCategory(item.category)}
-                        </span>
-                        {item.page !== null && <span>Page {item.page}</span>}
-                        {item.clause && <span>· Clause {item.clause}</span>}
+                        <span className="font-medium text-fg-2">{formatCategory(item.category)}</span>
+                        {item.clause && <span className="figures text-xs">Cl. {item.clause}</span>}
+                        {item.page !== null && <span className="figures text-xs">p. {item.page}</span>}
                       </div>
                       <StatusLabel status={item.status} />
                     </div>
-                    <p className="mt-3 text-fg">{item.text}</p>
-                    <p className="mt-3 rounded-lg bg-surface-muted px-3.5 py-2.5 text-sm text-fg-2">
-                      <span className="font-medium text-fg">Why: </span>
+                    <p className="mt-2 text-fg">{item.text}</p>
+                    <p className="mt-2 text-sm text-fg-3">
+                      <span className="text-fg-4">Reason: </span>
                       {item.reason}
                     </p>
                   </li>

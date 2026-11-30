@@ -1,6 +1,6 @@
 // TendersPage: upload tenders, list them, analyze one, and see its
 // conditions (FR-09 to FR-11).
-import { ArrowRight, FileSearch, FileText, Search, Sparkles, Trash2, UploadCloud } from "lucide-react";
+import { ArrowRight, Play, Search, Trash2 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { toast } from "sonner";
@@ -81,8 +81,8 @@ export default function TendersPage() {
       const found = await getConditions(tender.id);
       setConditions(found);
       setSelected(tender);
-      toast.success(`"${tender.title}" analyzed`, {
-        description: `${found.length} conditions found. Open the report to see which ones you meet.`,
+      toast.success("Check finished", {
+        description: `${found.length} conditions listed for ${tender.title}.`,
       });
       await loadTenders(); // the tender's status has changed
     } catch (problem) {
@@ -101,7 +101,7 @@ export default function TendersPage() {
       await deleteTender(tender.id);
       setTenders(tenders.filter((item) => item.id !== tender.id));
       if (selected?.id === tender.id) setSelected(null);
-      toast.success("Tender deleted", { description: tender.title });
+      toast.success("Tender removed", { description: tender.title });
     } catch (problem) {
       setError(errorMessage(problem));
     } finally {
@@ -118,23 +118,32 @@ export default function TendersPage() {
     <>
       <PageHeader
         title="Tenders"
-        description="Upload a tender document, analyze it, and open the eligibility report."
+        description="Upload the tender document, run the check, then read the report clause by clause."
       />
 
       <div className="grid gap-6 lg:grid-cols-3">
         <Card
           className="lg:col-span-1 lg:self-start"
-          title="Upload a tender"
-          icon={<UploadCloud aria-hidden="true" className="size-5" />}
+          title="Upload tender document"
         >
           {/* The new tender goes to the top of the list. */}
           <UploadTenderForm
             onUploaded={(tender) => {
               setTenders([tender, ...tenders]);
               setError("");
-              toast.success(`"${tender.title}" uploaded`, { description: 'Click "Analyze" to check it.' });
+              toast.success("Uploaded", { description: `${tender.title}. Press "Run check" when you're ready.` });
             }}
           />
+          <div className="mt-5 space-y-2 border-t border-line pt-4 text-sm text-fg-4">
+            <p>
+              <span className="font-medium text-fg-2">Where do I get the PDF?</span> Download the
+              tender document from e-GP, or use the copy the procuring entity sent you.
+            </p>
+            <p>
+              <span className="font-medium text-fg-2">Is it private?</span> Yes. Only people in your
+              firm's account can see your uploads and reports.
+            </p>
+          </div>
         </Card>
 
         <div className="space-y-4 lg:col-span-2">
@@ -144,20 +153,16 @@ export default function TendersPage() {
           {/* empty:hidden: takes no space while there is nothing to say. */}
           <div aria-live="polite" className="empty:hidden">
             {busy?.doing === "analyzing" && (
-              <div className="flex items-center gap-3 rounded-lg border border-accent-line bg-accent-soft px-4 py-3 text-sm text-accent-strong">
-                <Spinner className="size-5 text-accent" />
-                <span>
-                  <span className="font-semibold">Analyzing the tender.</span> Reading the PDF and
-                  checking each condition against your profile. This can take a minute for a long
-                  document…
-                </span>
+              <div className="flex items-center gap-3 rounded-md border border-accent-line bg-accent-soft px-4 py-3 text-sm text-accent-strong dark:text-accent">
+                <Spinner className="size-4 text-accent" />
+                <span>Reading the document and comparing it with your profile. Long tenders can take a minute, so feel free to grab a cup of tea.</span>
               </div>
             )}
           </div>
 
           <Card
-            title="Your tenders"
-            description={tenders.length > 0 ? `${tenders.length} uploaded` : undefined}
+            title="Uploaded tenders"
+            description={tenders.length > 0 ? `${tenders.length} in total` : undefined}
             actions={
               tenders.length > 1 && (
                 <div className="relative w-full sm:w-56">
@@ -169,24 +174,24 @@ export default function TendersPage() {
                     type="search"
                     value={search}
                     onChange={(event) => setSearch(event.target.value)}
-                    placeholder="Search tenders"
+                    placeholder="Search by title"
                     aria-label="Search tenders"
-                    className="w-full rounded-lg bg-surface-muted py-1.5 pr-3 pl-9 text-sm ring-1 ring-line placeholder:text-fg-5 focus:bg-surface focus:ring-2 focus:ring-brand-600/30 focus:outline-none"
+                    className="w-full rounded-md bg-surface py-1.5 pr-3 pl-9 text-sm ring-1 ring-line-strong placeholder:text-fg-5 focus:ring-brand-600 focus:outline-none"
                   />
                 </div>
               )
             }
-            icon={<FileText aria-hidden="true" className="size-5" />}
             padded={false}
           >
             {isLoading ? (
               <SkeletonRows rows={3} label="Loading tenders…" />
             ) : tenders.length === 0 ? (
-              <EmptyState icon={<FileText aria-hidden="true" className="size-6" />} title="No tenders yet">
-                Upload your first tender document using the form.
+              <EmptyState title="No tenders uploaded">
+                Upload a tender PDF using the form, then press "Run check". We'll list every
+                condition and tell you which ones your firm meets.
               </EmptyState>
             ) : shownTenders.length === 0 ? (
-              <p className="px-5 py-10 text-center text-sm text-fg-4">No tenders match "{search}".</p>
+              <p className="px-5 py-10 text-center text-sm text-fg-4">Nothing matches "{search}". Try a shorter word.</p>
             ) : (
               <ul className="divide-y divide-line-subtle">
                 {shownTenders.map((tender) => {
@@ -199,16 +204,11 @@ export default function TendersPage() {
                         (selected?.id === tender.id ? "bg-accent-soft/40" : "")
                       }
                     >
-                      <div className="flex min-w-0 items-start gap-3">
-                        <span className="mt-0.5 flex size-9 shrink-0 items-center justify-center rounded-lg bg-red-50 dark:bg-red-500/10 text-red-600 dark:text-red-400">
-                          <FileText aria-hidden="true" className="size-5" />
-                        </span>
-                        <div className="min-w-0">
-                          <p className="truncate font-medium text-fg">{tender.title}</p>
-                          <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-fg-4">
-                            <TenderStatusBadge status={tender.status} />
-                            <span>Uploaded {formatDate(tender.uploaded_at)}</span>
-                          </div>
+                      <div className="min-w-0">
+                        <p className="truncate text-sm font-medium text-fg">{tender.title}</p>
+                        <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-fg-4">
+                          <TenderStatusBadge status={tender.status} />
+                          <span>Uploaded {formatDate(tender.uploaded_at)}</span>
                         </div>
                       </div>
 
@@ -220,14 +220,13 @@ export default function TendersPage() {
                               size="sm"
                               disabled={busy !== null}
                               isLoading={isBusy && busy.doing === "loading"}
-                              icon={<FileSearch aria-hidden="true" className="size-4" />}
                               onClick={() => handleView(tender)}
                             >
                               Conditions
                             </Button>
                             <Link
                               to={`/tenders/${tender.id}/report`}
-                              className="inline-flex items-center gap-1.5 rounded-lg border border-line-strong bg-surface px-3 py-1.5 text-sm font-medium text-fg shadow-sm hover:bg-surface-muted"
+                              className="inline-flex items-center gap-1.5 rounded-md border border-line-strong bg-surface px-3 py-1.5 text-sm font-medium text-fg hover:bg-surface-subtle"
                             >
                               Report
                               <ArrowRight aria-hidden="true" className="size-4" />
@@ -239,14 +238,14 @@ export default function TendersPage() {
                           variant={tender.status === "analyzed" ? "secondary" : "primary"}
                           disabled={busy !== null}
                           isLoading={isBusy && busy.doing === "analyzing"}
-                          icon={<Sparkles aria-hidden="true" className="size-4" />}
+                          icon={<Play aria-hidden="true" className="size-3.5" />}
                           onClick={() => handleAnalyze(tender)}
                         >
                           {isBusy && busy.doing === "analyzing"
-                            ? "Analyzing…"
+                            ? "Checking…"
                             : tender.status === "analyzed"
-                              ? "Re-analyze"
-                              : "Analyze"}
+                              ? "Run again"
+                              : "Run check"}
                         </Button>
                         <Button
                           variant="ghost"
@@ -254,7 +253,7 @@ export default function TendersPage() {
                           disabled={busy !== null}
                           icon={<Trash2 aria-hidden="true" className="size-4" />}
                           onClick={() => setToDelete(tender)}
-                          aria-label={`Delete ${tender.title}`}
+                          aria-label={`Remove ${tender.title}`}
                           className="text-fg-4 hover:text-red-600 dark:hover:text-red-400"
                         />
                       </div>
@@ -267,9 +266,8 @@ export default function TendersPage() {
 
           {selected && (
             <Card
-              title={`Conditions in "${selected.title}"`}
-              description={`${conditions.length} found, in the order they appear in the document`}
-              icon={<FileSearch aria-hidden="true" className="size-5" />}
+              title={selected.title}
+              description={`${conditions.length} conditions, in document order`}
               actions={
                 <Link
                   to={`/tenders/${selected.id}/report`}
@@ -289,9 +287,9 @@ export default function TendersPage() {
 
       <ConfirmDialog
         open={toDelete !== null}
-        title="Delete this tender?"
-        message={`"${toDelete?.title ?? ""}", its conditions and its report will be deleted. This cannot be undone.`}
-        confirmLabel="Delete tender"
+        title="Remove this tender?"
+        message={`"${toDelete?.title ?? ""}" will be removed along with its conditions and report. This can't be undone.`}
+        confirmLabel="Remove"
         isWorking={isDeleting}
         onConfirm={() => toDelete && handleDelete(toDelete)}
         onCancel={() => setToDelete(null)}

@@ -1,6 +1,6 @@
 // PastContracts: the table of the firm's past contracts, with a form to
 // add one and a button to delete one (FR-02).
-import { Briefcase, Plus, Trash2 } from "lucide-react";
+import { Plus, Trash2 } from "lucide-react";
 import { useEffect, useState, type ChangeEvent, type FormEvent } from "react";
 import { toast } from "sonner";
 
@@ -122,8 +122,7 @@ export default function PastContracts() {
   return (
     <Card
       title="Past contracts"
-      description='Completed works. Used for "similar contracts" conditions.'
-      icon={<Briefcase aria-hidden="true" className="size-5" />}
+      description='Completed works, used for the "similar works" condition.'
       actions={
         !isFormOpen && (
           <Button
@@ -147,9 +146,9 @@ export default function PastContracts() {
         <form
           onSubmit={handleAdd}
           noValidate
-          className="space-y-5 border-b border-line-subtle bg-surface-muted/60 px-5 py-5"
+          className="space-y-5 border-b border-line bg-surface-muted px-5 py-5"
         >
-          <h3 className="font-medium text-fg">Add a past contract</h3>
+          <h3 className="text-sm font-medium text-fg">New contract</h3>
           <div className="grid gap-5 sm:grid-cols-2">
             <Field
               label="Title"
@@ -157,7 +156,7 @@ export default function PastContracts() {
               value={form.title}
               onChange={handleChange}
               error={errors.title}
-              placeholder="e.g. Bridge approach road"
+              placeholder="Bridge approach road, Sirajganj"
             />
             <Field
               label="Client (optional)"
@@ -189,7 +188,7 @@ export default function PastContracts() {
                     = <span className="font-medium text-fg-2">{valueInWords}</span>
                   </>
                 ) : (
-                  "Full amount in taka, for example 20000000"
+                  "In taka, e.g. 20000000"
                 )
               }
             />
@@ -217,9 +216,9 @@ export default function PastContracts() {
       {isLoading ? (
         <SkeletonRows rows={2} label="Loading contracts…" />
       ) : contracts.length === 0 ? (
-        <EmptyState icon={<Briefcase aria-hidden="true" className="size-6" />} title="No past contracts yet">
-          Add the works your firm has completed. Tenders often ask for a number of similar works above
-          a certain value.
+        <EmptyState title="No contracts recorded">
+          Most tenders ask for one or more completed works of a similar kind above a set value. Add yours
+          here so they can be counted.
         </EmptyState>
       ) : (
         // overflow-x-auto lets a wide table scroll sideways on a phone
@@ -227,7 +226,7 @@ export default function PastContracts() {
         // "Actions" label inside this box, so it cannot widen the page.
         <div className="relative overflow-x-auto">
           <table className="w-full text-left text-sm">
-            <thead className="border-b border-line bg-surface-muted text-xs tracking-wide text-fg-4 uppercase">
+            <thead className="border-b border-line bg-surface-muted text-xs text-fg-4">
               <tr>
                 <th className="px-5 py-3 font-medium">Title</th>
                 <th className="px-5 py-3 font-medium">Client</th>
@@ -246,11 +245,11 @@ export default function PastContracts() {
                   <td className="min-w-48 px-5 py-3 font-medium text-fg">{contract.title}</td>
                   <td className="px-5 py-3 text-fg-3">{contract.client ?? "—"}</td>
                   <td className="px-5 py-3 text-fg-3">{contract.type ?? "—"}</td>
-                  <td className="px-5 py-3 text-right whitespace-nowrap tabular-nums">
+                  <td className="figures px-5 py-3 text-right whitespace-nowrap">
                     <span className="text-fg">Tk {formatMoney(contract.value)}</span>
                     <span className="block text-xs text-fg-4">{formatLakhCrore(contract.value)}</span>
                   </td>
-                  <td className="px-5 py-3 text-fg-3 tabular-nums">{contract.year}</td>
+                  <td className="figures px-5 py-3 text-fg-3">{contract.year}</td>
                   <td className="px-5 py-3 text-right">
                     <Button
                       variant="ghost"
@@ -275,8 +274,8 @@ export default function PastContracts() {
       <ConfirmDialog
         open={toDelete !== null}
         title="Delete this contract?"
-        message={`"${toDelete?.title ?? ""}" will be removed from your profile. This cannot be undone.`}
-        confirmLabel="Delete contract"
+        message={`"${toDelete?.title ?? ""}" will be removed from your profile. This can't be undone.`}
+        confirmLabel="Delete"
         isWorking={deletingId !== null}
         onConfirm={() => toDelete && handleDelete(toDelete)}
         onCancel={() => setToDelete(null)}

@@ -27,7 +27,7 @@ export default function ProfilePage() {
     <>
       <PageHeader
         title="Company profile"
-        description="Every tender is checked against these details. Keep them complete and up to date."
+        description="Tenders are checked against these figures, so keep them in line with your latest audited accounts."
       />
       <div className="space-y-6">
         <ProfileForm />
