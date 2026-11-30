@@ -48,7 +48,7 @@ export default function UserMenu({ firmName, email }: { firmName: string; email:
         onClick={() => setOpen(!open)}
         aria-expanded={open}
         aria-haspopup="menu"
-        className="flex items-center gap-2 rounded-full py-1 pr-2 pl-1 hover:bg-surface-subtle focus-visible:outline-2 focus-visible:outline-brand-600"
+        className="flex items-center gap-2 rounded-md py-1 pr-2 pl-1 hover:bg-surface-subtle focus-visible:outline-2 focus-visible:outline-brand-600"
       >
         <span className="flex size-8 items-center justify-center rounded-full bg-gradient-to-br from-brand-500 to-brand-800 text-xs font-semibold text-white">
           {initials(firmName || email || "?")}
@@ -63,7 +63,7 @@ export default function UserMenu({ firmName, email }: { firmName: string; email:
       {open && (
         <div
           role="menu"
-          className="absolute right-0 z-30 mt-2 w-64 origin-top-right rounded-xl bg-surface p-1.5 shadow-xl ring-1 ring-slate-900/10 dark:ring-white/10"
+          className="absolute right-0 z-30 mt-2 w-64 origin-top-right rounded-lg bg-surface p-1 shadow-xl ring-1 ring-line-strong"
         >
           <div className="px-3 py-2.5">
             <p className="truncate text-sm font-semibold text-fg">{firmName || "Your firm"}</p>
@@ -91,7 +91,7 @@ export default function UserMenu({ firmName, email }: { firmName: string; email:
             className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-sm text-fg-2 hover:bg-surface-muted"
           >
             <LogOut aria-hidden="true" className="size-4 text-fg-5" />
-            Log out
+            Sign out
           </button>
         </div>
       )}

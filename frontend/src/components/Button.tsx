@@ -20,19 +20,18 @@ type ButtonProps = {
 
 const LOOKS = {
   primary:
-    "bg-brand-700 text-white shadow-sm shadow-brand-900/20 hover:bg-brand-800 " +
-    "bg-gradient-to-b from-brand-600 to-brand-700 hover:from-brand-700 hover:to-brand-800",
+    "bg-brand-700 text-white hover:bg-brand-800 dark:bg-brand-500 dark:hover:bg-brand-400",
   secondary:
-    "bg-surface text-fg shadow-sm ring-1 ring-line-strong ring-inset hover:bg-surface-muted",
+    "bg-surface text-fg ring-1 ring-line-strong ring-inset hover:bg-surface-subtle",
   danger: "bg-surface text-red-700 dark:text-red-400 ring-1 ring-red-200 dark:ring-red-500/30 ring-inset hover:bg-red-50 dark:hover:bg-red-500/10",
-  destructive: "bg-red-600 text-white shadow-sm hover:bg-red-700",
+  destructive: "bg-red-700 text-white hover:bg-red-800",
   ghost: "text-fg-2 hover:bg-surface-subtle",
 };
 
 const SIZES = {
   sm: "gap-1.5 px-3 py-1.5 text-sm",
   md: "gap-2 px-4 py-2 text-sm",
-  lg: "gap-2 px-5 py-2.5 text-base",
+  lg: "gap-2 px-4 py-2.5 text-sm",
 };
 
 export default function Button({
@@ -52,7 +51,7 @@ export default function Button({
       type="button"
       disabled={disabled || isLoading}
       className={
-        "inline-flex items-center justify-center rounded-lg font-medium transition-colors " +
+        "inline-flex items-center justify-center rounded-md font-medium transition-colors " +
         "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600 " +
         "disabled:cursor-not-allowed disabled:opacity-60 " +
         `${LOOKS[variant]} ${SIZES[size]} ${className}`

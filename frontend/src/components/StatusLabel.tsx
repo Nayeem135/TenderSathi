@@ -39,13 +39,13 @@ export default function StatusLabel({ status }: { status: EligibilityStatus }) {
   return (
     <span
       className={
-        "inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 " +
+        "inline-flex items-center gap-1 rounded border px-2 py-0.5 " +
         "text-sm font-medium whitespace-nowrap " +
         look.badge
       }
     >
       {/* aria-hidden: screen readers read the word, not the icon. */}
-      <look.Icon aria-hidden="true" className="size-4" />
+      <look.Icon aria-hidden="true" className="size-3.5" strokeWidth={2.25} />
       {look.text}
     </span>
   );

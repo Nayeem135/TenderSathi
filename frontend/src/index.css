@@ -17,7 +17,16 @@
      the whole dark mode: no component lists its own dark colours, except
      the coloured status badges. */
 @theme {
-  --font-sans: "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-sans: "IBM Plex Sans", ui-sans-serif, system-ui, "Segoe UI", sans-serif;
+  --font-display: "Instrument Serif", Georgia, serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, "Cascadia Mono", Consolas, monospace;
+  --radius-lg: 0.3125rem;
+  --radius-xl: 0.4375rem;
+  --radius-2xl: 0.5rem;
+  --shadow-sm: 0 1px 1px rgb(15 23 42 / 0.04);
+  --shadow-md: 0 1px 3px rgb(15 23 42 / 0.08);
+  --shadow-xl: 0 8px 24px rgb(15 23 42 / 0.12);
+  --shadow-2xl: 0 12px 32px rgb(15 23 42 / 0.18);
 
   --color-brand-50: #eff6ff;
   --color-brand-100: #dbeafe;
@@ -58,7 +67,6 @@
   --color-accent-line: #bfdbfe;
 }
 
-/* Dark mode: the same tokens, dark values. */
 .dark {
   color-scheme: dark; /* dark scrollbars, date pickers and so on */
 
@@ -88,6 +96,13 @@
 @layer base {
   body {
     @apply bg-canvas text-fg antialiased;
+  }
+
+  /* Figures in tables and totals line up when they share a width. */
+  .figures {
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
+    letter-spacing: -0.01em;
   }
 
   /* Edge adds its own "reveal password" eye to password boxes; the app has
@@ -121,5 +136,40 @@
   }
   .no-print {
     display: none !important;
+  }
+}
+
+/* Sign-in slideshow (AuthSlideshow): a slow zoom on each picture, the
+   caption rising in, and the current dot filling up. */
+@theme {
+  --animate-ken-burns: ken-burns 7.5s ease-out both;
+  --animate-rise: rise 0.7s ease-out both;
+  --animate-fill: fill 6s linear both;
+
+  @keyframes ken-burns {
+    from {
+      transform: scale(1.02);
+    }
+    to {
+      transform: scale(1.12) translate(-1.5%, -1%);
+    }
+  }
+  @keyframes rise {
+    from {
+      opacity: 0;
+      transform: translateY(14px);
+    }
+    to {
+      opacity: 1;
+      transform: none;
+    }
+  }
+  @keyframes fill {
+    from {
+      width: 0%;
+    }
+    to {
+      width: 100%;
+    }
   }
 }

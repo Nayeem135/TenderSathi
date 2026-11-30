@@ -14,6 +14,8 @@ type FieldProps = {
   hint?: ReactNode;
   // Text shown inside the box before the value, such as "Tk" for money.
   prefix?: string;
+  // A small icon inside the box on the left, such as an envelope for email.
+  icon?: ReactNode;
   // Something clickable inside the box on the right, such as the
   // show/hide button of a password field.
   endAdornment?: ReactNode;
@@ -27,6 +29,7 @@ export default function Field({
   error,
   hint,
   prefix,
+  icon,
   endAdornment,
   after,
   id,
@@ -45,6 +48,14 @@ export default function Field({
         {label}
       </label>
       <div className="relative mt-1.5">
+        {icon && (
+          <span
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3 text-fg-5"
+          >
+            {icon}
+          </span>
+        )}
         {prefix && (
           <span
             aria-hidden="true"
@@ -59,12 +70,12 @@ export default function Field({
           aria-invalid={error ? true : undefined}
           aria-describedby={error || hint ? messageId : undefined}
           className={
-            "block w-full rounded-lg border bg-surface px-3 py-2 text-fg shadow-sm " +
+            "block w-full rounded-md border bg-surface px-3 py-2 text-fg " +
             "placeholder:text-fg-5 transition-colors " +
-            "focus:border-brand-600 focus:ring-2 focus:ring-brand-600/20 focus:outline-none " +
+            "focus:border-brand-600 focus:ring-1 focus:ring-brand-600 focus:outline-none " +
             "file:mr-3 file:rounded-md file:border-0 file:bg-accent-soft file:px-3 file:py-1 " +
             "file:text-sm file:font-medium file:text-accent " +
-            (prefix ? "pl-10 " : "") +
+            (prefix || icon ? "pl-10 " : "") +
             (endAdornment ? "pr-11 " : "") +
             (error ? "border-red-500" : "border-line-strong")
           }

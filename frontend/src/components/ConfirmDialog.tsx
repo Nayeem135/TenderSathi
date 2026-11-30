@@ -44,13 +44,13 @@ export default function ConfirmDialog({
   return (
     <div className="fixed inset-0 z-50 flex items-end justify-center p-4 sm:items-center">
       {/* The dark see-through layer behind the box. Clicking it cancels. */}
-      <div className="absolute inset-0 bg-slate-950/50 backdrop-blur-[2px]" onClick={onCancel} />
+      <div className="absolute inset-0 bg-black/40" onClick={onCancel} />
       <div
         role="alertdialog"
         aria-modal="true"
         aria-labelledby="confirm-title"
         aria-describedby="confirm-message"
-        className="relative w-full max-w-md rounded-2xl bg-surface p-6 shadow-2xl ring-1 ring-slate-900/5 dark:ring-white/10"
+        className="relative w-full max-w-md rounded-lg bg-surface p-6 shadow-2xl ring-1 ring-line-strong"
       >
         <div className="flex gap-4">
           <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-red-100 dark:bg-red-500/15 text-red-600 dark:text-red-400">

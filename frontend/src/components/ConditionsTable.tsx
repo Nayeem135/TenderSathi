@@ -1,6 +1,5 @@
 // ConditionsTable: the conditions found in one tender, with where each
 // one is in the document (FR-10, FR-11).
-import { FileSearch } from "lucide-react";
 
 import type { Condition } from "../api";
 import { formatCategory } from "../format";
@@ -9,8 +8,8 @@ import EmptyState from "./EmptyState";
 export default function ConditionsTable({ conditions }: { conditions: Condition[] }) {
   if (conditions.length === 0) {
     return (
-      <EmptyState icon={<FileSearch aria-hidden="true" className="size-6" />} title="No conditions yet">
-        Click "Analyze" on the tender to extract its conditions.
+      <EmptyState title="No conditions listed yet">
+        Run the check on this tender to list its conditions.
       </EmptyState>
     );
   }
@@ -18,7 +17,7 @@ export default function ConditionsTable({ conditions }: { conditions: Condition[
   return (
     <div className="overflow-x-auto">
       <table className="w-full text-left text-sm">
-        <thead className="border-b border-line bg-surface-muted text-xs tracking-wide text-fg-4 uppercase">
+        <thead className="border-b border-line bg-surface-muted text-xs text-fg-4">
           <tr>
             <th className="px-5 py-3 font-medium">Category</th>
             <th className="px-5 py-3 font-medium">Condition</th>

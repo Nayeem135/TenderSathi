@@ -1,5 +1,6 @@
 // Card: a white box with a border, used to group each part of a page.
 // An optional title, description and actions appear in a header row.
+// `icon` is accepted but no longer drawn; headings read better without it.
 import type { ReactNode } from "react";
 
 type CardProps = {
@@ -16,26 +17,18 @@ type CardProps = {
 export default function Card({
   title,
   description,
-  icon,
   actions,
   children,
   className = "",
   padded = true,
 }: CardProps) {
   return (
-    <section className={`rounded-xl bg-surface shadow-sm ring-1 ring-line ${className}`}>
+    <section className={`rounded-lg border border-line bg-surface ${className}`}>
       {title && (
-        <header className="flex flex-wrap items-start justify-between gap-3 border-b border-line-subtle px-5 py-4">
-          <div className="flex items-start gap-3">
-            {icon && (
-              <span className="mt-0.5 flex size-9 shrink-0 items-center justify-center rounded-lg bg-accent-soft text-accent">
-                {icon}
-              </span>
-            )}
-            <div>
-              <h2 className="text-base font-semibold text-fg">{title}</h2>
-              {description && <p className="mt-0.5 text-sm text-fg-4">{description}</p>}
-            </div>
+        <header className="flex flex-wrap items-start justify-between gap-3 border-b border-line px-5 py-3.5">
+          <div>
+            <h2 className="text-[0.9375rem] font-semibold text-fg">{title}</h2>
+            {description && <p className="mt-0.5 text-sm text-fg-4">{description}</p>}
           </div>
           {actions}
         </header>
