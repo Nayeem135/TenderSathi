@@ -12,15 +12,24 @@
 // again from nothing, run localStorage.removeItem("tendersathi_mock_db") in
 // the browser console.
 
-import type {
-  CompanyProfile,
-  Condition,
-  EligibilityStatus,
-  PastContract,
-  ReportItem,
-  Tender,
-  User,
+import {
+  MAX_NOTE_LENGTH,
+  MAX_PAGE_SIZE,
+  NOTICE_CATEGORIES,
+  SAVED_STATUSES,
+  type CompanyProfile,
+  type Condition,
+  type EligibilityStatus,
+  type Notice,
+  type NoticeCategory,
+  type PastContract,
+  type ReportItem,
+  type SavedStatus,
+  type SavedTender,
+  type Tender,
+  type User,
 } from "./api";
+import { fitReasons, fitScore, sampleNotices, type BaseNotice } from "./mockNotices";
 
 // What a pretend request returns: the status code and the JSON body.
 export type MockResponse = { status: number; data: unknown };
@@ -35,6 +44,9 @@ type MockDb = {
   tenders: Tender[];
   conditions: (Condition & { tender_id: number })[];
   results: { condition_id: number; status: EligibilityStatus; reason: string }[];
+  // Saved notices. The notices themselves are not stored: they come from
+  // sampleNotices() each time, so their dates stay relative to today.
+  saved: (Omit<SavedTender, "notice"> & { firm_id: number })[];
 };
 
 // ---- storage -----------------------------------------------------------------
@@ -42,13 +54,24 @@ type MockDb = {
 const DB_KEY = "tendersathi_mock_db";
 
 function emptyDb(): MockDb {
-  return { nextId: 1, users: [], profiles: [], contracts: [], tenders: [], conditions: [], results: [] };
+  return {
+    nextId: 1,
+    users: [],
+    profiles: [],
+    contracts: [],
+    tenders: [],
+    conditions: [],
+    results: [],
+    saved: [],
+  };
 }
 
 function loadDb(): MockDb {
   try {
     const saved = localStorage.getItem(DB_KEY);
-    return saved ? (JSON.parse(saved) as MockDb) : emptyDb();
+    // Spread over an empty db so data saved by an older version of this
+    // file (without the newer lists) still loads.
+    return saved ? { ...emptyDb(), ...(JSON.parse(saved) as Partial<MockDb>) } : emptyDb();
   } catch {
     return emptyDb();
   }
@@ -181,6 +204,105 @@ function profileFor(db: MockDb, firmId: number): CompanyProfile {
 // Waits a little, so loading states can be seen as they would be for real.
 function wait(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+// Replaces any earlier analysis of the tender with the sample one.
+function runSampleAnalysis(db: MockDb, tender: Tender): void {
+  const old = new Set(db.conditions.filter((c) => c.tender_id === tender.id).map((c) => c.id));
+  db.conditions = db.conditions.filter((c) => !old.has(c.id));
+  db.results = db.results.filter((r) => !old.has(r.condition_id));
+
+  for (const sample of SAMPLE) {
+    const id = db.nextId++;
+    const { status, reason, ...condition } = sample;
+    db.conditions.push({ ...condition, id, tender_id: tender.id });
+    db.results.push({ condition_id: id, status, reason });
+  }
+  tender.status = "analyzed";
+}
+
+// A notice as one firm sees it: with its fit score and whether it is saved.
+function noticeFor(db: MockDb, firmId: number, notice: BaseNotice): Notice {
+  const reasons = fitReasons(
+    notice,
+    db.profiles.find((item) => item.firm_id === firmId),
+    db.contracts.filter((item) => item.firm_id === firmId),
+  );
+  const saved = db.saved.find((item) => item.firm_id === firmId && item.notice_id === notice.id);
+  return {
+    ...notice,
+    fit_score: fitScore(reasons),
+    fit_reasons: reasons,
+    is_saved: saved !== undefined,
+    saved_tender_id: saved?.id ?? null,
+  };
+}
+
+function savedFor(db: MockDb, firmId: number, saved: MockDb["saved"][number]): SavedTender {
+  const notice = sampleNotices().find((item) => item.id === saved.notice_id)!;
+  const { firm_id: _firmId, ...rest } = saved;
+  return { ...rest, notice: noticeFor(db, firmId, notice) };
+}
+
+// Checks a note the same way the backend does. Returns an error or null.
+function noteProblem(note: unknown): MockResponse | null {
+  if (note === undefined || note === null) return null;
+  if (typeof note !== "string") return fail(422, "Invalid note", { note: "The note must be text." });
+  if (note.length > MAX_NOTE_LENGTH) {
+    return fail(422, "Note too long", { note: `Keep the note under ${MAX_NOTE_LENGTH} characters.` });
+  }
+  return null;
+}
+
+// GET /api/notices: filter, sort and page, like the backend.
+function listNoticesFor(db: MockDb, firmId: number, params: URLSearchParams): MockResponse {
+  const category = params.get("category") ?? "";
+  if (category && !NOTICE_CATEGORIES.includes(category as NoticeCategory)) {
+    return fail(422, "Invalid category", { category: "Choose works, goods or services." });
+  }
+  const sort = params.get("sort") ?? "deadline";
+  if (!["deadline", "fit", "newest"].includes(sort)) {
+    return fail(422, "Invalid sort", { sort: "Sort by deadline, fit or newest." });
+  }
+  const page = Math.max(1, Number(params.get("page") ?? 1) || 1);
+  const pageSize = Number(params.get("page_size") ?? 20) || 20;
+  if (pageSize < 1 || pageSize > MAX_PAGE_SIZE) {
+    return fail(422, "Invalid page size", { page_size: `Between 1 and ${MAX_PAGE_SIZE}.` });
+  }
+
+  const q = (params.get("q") ?? "").trim().toLowerCase();
+  const location = (params.get("location") ?? "").trim().toLowerCase();
+  const minValue = params.get("min_value");
+  const maxValue = params.get("max_value");
+  const from = params.get("deadline_from");
+  const to = params.get("deadline_to");
+  const includeClosed = params.get("include_closed") === "true";
+  const now = Date.now();
+
+  let notices = sampleNotices().filter((notice) => {
+    const deadline = new Date(notice.deadline).getTime();
+    const day = notice.deadline.slice(0, 10);
+    const value = notice.estimated_value === null ? null : Number(notice.estimated_value);
+    if (!includeClosed && deadline <= now) return false;
+    if (q && !`${notice.title} ${notice.procuring_entity}`.toLowerCase().includes(q)) return false;
+    if (category && notice.category !== category) return false;
+    if (location && (notice.location ?? "").toLowerCase() !== location) return false;
+    // A notice with no stated value cannot be inside a value range.
+    if (minValue && (value === null || value < Number(minValue))) return false;
+    if (maxValue && (value === null || value > Number(maxValue))) return false;
+    if (from && day < from) return false;
+    if (to && day > to) return false;
+    return true;
+  }).map((notice) => noticeFor(db, firmId, notice));
+
+  const byDeadline = (a: Notice, b: Notice) => a.deadline.localeCompare(b.deadline);
+  if (sort === "deadline") notices.sort(byDeadline);
+  if (sort === "fit") notices.sort((a, b) => b.fit_score - a.fit_score || byDeadline(a, b));
+  if (sort === "newest") notices.sort((a, b) => (b.published_at ?? "").localeCompare(a.published_at ?? ""));
+
+  const total = notices.length;
+  notices = notices.slice((page - 1) * pageSize, page * pageSize);
+  return ok({ items: notices, total, page, page_size: pageSize });
 }
 
 // ---- the pretend endpoints ---------------------------------------------------
@@ -327,18 +449,7 @@ function route(
     const action = tenderMatch[2];
 
     if (method === "POST" && action === "analyze") {
-      // Replace any earlier analysis of this tender.
-      const old = new Set(db.conditions.filter((c) => c.tender_id === tender.id).map((c) => c.id));
-      db.conditions = db.conditions.filter((c) => !old.has(c.id));
-      db.results = db.results.filter((r) => !old.has(r.condition_id));
-
-      for (const sample of SAMPLE) {
-        const id = db.nextId++;
-        const { status, reason, ...condition } = sample;
-        db.conditions.push({ ...condition, id, tender_id: tender.id });
-        db.results.push({ condition_id: id, status, reason });
-      }
-      tender.status = "analyzed";
+      runSampleAnalysis(db, tender);
       return ok({ conditions: SAMPLE.length });
     }
 
@@ -358,6 +469,113 @@ function route(
         };
       });
       return ok({ tender, results });
+    }
+  }
+
+  // ---- tender discovery. These addresses can carry a query string.
+
+  const [pathname, queryString = ""] = path.split("?");
+  const params = new URLSearchParams(queryString);
+
+  if (method === "GET" && pathname === "/api/notices") {
+    return listNoticesFor(db, firmId, params);
+  }
+
+  const noticeMatch = pathname.match(/^\/api\/notices\/(\d+)$/);
+  if (method === "GET" && noticeMatch) {
+    const notice = sampleNotices().find((item) => item.id === Number(noticeMatch[1]));
+    return notice ? ok(noticeFor(db, firmId, notice)) : NOT_FOUND;
+  }
+
+  // ---- saved tenders. Only ever this firm's.
+
+  if (pathname === "/api/saved-tenders") {
+    if (method === "GET") {
+      const status = params.get("status") ?? "";
+      if (status && !SAVED_STATUSES.includes(status as SavedStatus)) {
+        return fail(422, "Invalid status", { status: "Unknown status." });
+      }
+      const sort = params.get("sort") ?? "deadline";
+      const list = db.saved
+        .filter((item) => item.firm_id === firmId && (!status || item.status === status))
+        .map((item) => savedFor(db, firmId, item));
+      list.sort((a, b) =>
+        sort === "saved_at" ? b.saved_at.localeCompare(a.saved_at) : a.notice.deadline.localeCompare(b.notice.deadline),
+      );
+      return ok(list);
+    }
+    if (method === "POST") {
+      const noticeId = Number(json.notice_id);
+      if (!sampleNotices().some((item) => item.id === noticeId)) return NOT_FOUND;
+      if (db.saved.some((item) => item.firm_id === firmId && item.notice_id === noticeId)) {
+        return fail(409, "You have already saved this tender.");
+      }
+      const problem = noteProblem(json.note);
+      if (problem) return problem;
+      const now = new Date().toISOString();
+      const saved = {
+        id: db.nextId++,
+        firm_id: firmId,
+        notice_id: noticeId,
+        status: "interested" as SavedStatus,
+        note: (json.note as string | undefined)?.trim() || null,
+        tender_id: null,
+        saved_at: now,
+        updated_at: now,
+      };
+      db.saved.push(saved);
+      return ok(savedFor(db, firmId, saved), 201);
+    }
+  }
+
+  const savedMatch = pathname.match(/^\/api\/saved-tenders\/(\d+)(\/analyze)?$/);
+  if (savedMatch) {
+    // Another firm's saved tender answers 404, as if it did not exist.
+    const saved = db.saved.find((item) => item.id === Number(savedMatch[1]) && item.firm_id === firmId);
+    if (!saved) return NOT_FOUND;
+
+    if (method === "PATCH" && !savedMatch[2]) {
+      if (json.status !== undefined && !SAVED_STATUSES.includes(json.status as SavedStatus)) {
+        return fail(422, "Invalid status", { status: "Unknown status." });
+      }
+      const problem = noteProblem(json.note);
+      if (problem) return problem;
+      if (json.status !== undefined) saved.status = json.status as SavedStatus;
+      if (json.note !== undefined) saved.note = (json.note as string | null)?.trim() || null;
+      saved.updated_at = new Date().toISOString();
+      return ok(savedFor(db, firmId, saved));
+    }
+
+    if (method === "DELETE" && !savedMatch[2]) {
+      db.saved = db.saved.filter((item) => item !== saved);
+      return ok(null, 204);
+    }
+
+    if (method === "POST" && savedMatch[2]) {
+      const notice = sampleNotices().find((item) => item.id === saved.notice_id)!;
+      if (!notice.document_url?.toLowerCase().endsWith(".pdf")) {
+        return fail(
+          422,
+          "This notice has no link to a PDF tender document. Download the document from the " +
+            "procuring entity and upload it on the Tenders page to analyse it.",
+        );
+      }
+      // Reuse the tender made last time, so analysing again updates it.
+      let tender = db.tenders.find((item) => item.id === saved.tender_id && item.firm_id === firmId);
+      if (!tender) {
+        tender = {
+          id: db.nextId++,
+          firm_id: firmId,
+          title: notice.title,
+          status: "uploaded",
+          uploaded_at: new Date().toISOString(),
+        };
+        db.tenders.push(tender);
+      }
+      runSampleAnalysis(db, tender);
+      saved.tender_id = tender.id;
+      saved.updated_at = new Date().toISOString();
+      return ok(savedFor(db, firmId, saved));
     }
   }
 

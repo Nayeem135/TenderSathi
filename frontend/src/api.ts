@@ -59,7 +59,7 @@ export function errorMessage(error: unknown): string {
 // ---- the request helper ------------------------------------------------------
 
 type RequestOptions = {
-  method?: "GET" | "POST" | "PUT" | "DELETE";
+  method?: "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
   // A plain object is sent as JSON. A FormData (used for file upload) is
   // sent as it is.
   body?: object | FormData;
@@ -289,4 +289,151 @@ export type EligibilityReport = {
 // backend also sends the counts; the report page works them out itself.
 export function getReport(tenderId: number): Promise<EligibilityReport> {
   return request<EligibilityReport>(`/api/tenders/${tenderId}/report`);
+}
+
+// ---- tender discovery --------------------------------------------------------
+
+// Published tender notices that every firm can browse, before any PDF is
+// uploaded. Each one comes with a "fit score" for the logged-in firm.
+
+export type NoticeCategory = "works" | "goods" | "services";
+export const NOTICE_CATEGORIES: NoticeCategory[] = ["works", "goods", "services"];
+
+// One rule of the fit score. "unknown" means the notice or the firm's
+// profile is missing the figure needed, so the rule was not guessed.
+export type FitRule = "turnover" | "experience" | "similar_contracts" | "deadline";
+export type FitStatus = "met" | "not_met" | "unknown";
+export type FitReason = { rule: FitRule; status: FitStatus; message: string };
+
+export type Notice = {
+  id: number;
+  source: string;
+  source_ref: string;
+  title: string;
+  procuring_entity: string;
+  category: NoticeCategory;
+  location: string | null;
+  // Money travels as text, like the profile; null means "not stated".
+  estimated_value: string | null;
+  required_turnover: string | null;
+  required_experience_years: number | null;
+  tender_security: string | null;
+  published_at: string | null;
+  deadline: string;
+  document_url: string | null;
+  // 0 to 100, with one reason per rule.
+  fit_score: number;
+  fit_reasons: FitReason[];
+  // Whether this firm has saved the notice, and the saved tender's id
+  // (needed to remove it again from the Discover page).
+  is_saved: boolean;
+  saved_tender_id: number | null;
+};
+
+export type NoticeSort = "deadline" | "fit" | "newest";
+
+// Every filter is optional; an empty value means "any".
+export type NoticeQuery = {
+  q?: string;
+  category?: NoticeCategory | "";
+  location?: string;
+  min_value?: string;
+  max_value?: string;
+  // Dates as YYYY-MM-DD, both ends included.
+  deadline_from?: string;
+  deadline_to?: string;
+  include_closed?: boolean;
+  sort?: NoticeSort;
+  page?: number;
+  page_size?: number;
+};
+
+// The largest page the backend sends.
+export const MAX_PAGE_SIZE = 50;
+
+export type NoticePage = {
+  items: Notice[];
+  total: number;
+  page: number;
+  page_size: number;
+};
+
+// Turns a query into "?q=road&category=works", leaving out empty values.
+export function toQueryString(query: Record<string, string | number | boolean | undefined>): string {
+  const params = new URLSearchParams();
+  for (const [key, value] of Object.entries(query)) {
+    if (value === undefined || value === "" || value === false) continue;
+    params.set(key, String(value));
+  }
+  const text = params.toString();
+  return text ? `?${text}` : "";
+}
+
+export function listNotices(query: NoticeQuery = {}): Promise<NoticePage> {
+  return request<NoticePage>(`/api/notices${toQueryString(query)}`);
+}
+
+export function getNotice(noticeId: number): Promise<Notice> {
+  return request<Notice>(`/api/notices/${noticeId}`);
+}
+
+// ---- saved tenders -----------------------------------------------------------
+
+export type SavedStatus = "interested" | "preparing" | "submitted" | "not_eligible" | "archived";
+export const SAVED_STATUSES: SavedStatus[] = [
+  "interested",
+  "preparing",
+  "submitted",
+  "not_eligible",
+  "archived",
+];
+
+// The longest note the backend accepts.
+export const MAX_NOTE_LENGTH = 1000;
+
+export type SavedTender = {
+  id: number;
+  notice_id: number;
+  status: SavedStatus;
+  note: string | null;
+  // The uploaded tender made from the notice's document, once analysed.
+  tender_id: number | null;
+  saved_at: string;
+  updated_at: string;
+  notice: Notice;
+};
+
+export type SavedSort = "deadline" | "saved_at";
+
+export function listSavedTenders(
+  query: { status?: SavedStatus | ""; sort?: SavedSort } = {},
+): Promise<SavedTender[]> {
+  return request<SavedTender[]>(`/api/saved-tenders${toQueryString(query)}`);
+}
+
+// Fails with 409 if the firm has already saved this notice.
+export function saveNotice(noticeId: number, note?: string): Promise<SavedTender> {
+  return request<SavedTender>("/api/saved-tenders", {
+    method: "POST",
+    body: note ? { notice_id: noticeId, note } : { notice_id: noticeId },
+  });
+}
+
+// Changes only the fields that are given.
+export function updateSavedTender(
+  savedId: number,
+  changes: { status?: SavedStatus; note?: string | null },
+): Promise<SavedTender> {
+  return request<SavedTender>(`/api/saved-tenders/${savedId}`, { method: "PATCH", body: changes });
+}
+
+export function deleteSavedTender(savedId: number): Promise<void> {
+  return request<void>(`/api/saved-tenders/${savedId}`, { method: "DELETE" });
+}
+
+// Makes a tender from the notice's PDF and runs the usual analysis. The
+// answer carries tender_id, so the report can be opened. Fails with a clear
+// message when the notice has no PDF link; the user then uploads it.
+export function analyzeSavedTender(savedId: number): Promise<SavedTender> {
+  return request<SavedTender>(`/api/saved-tenders/${savedId}/analyze`, { method: "POST" });
 }
