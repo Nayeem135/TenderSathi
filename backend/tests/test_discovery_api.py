@@ -1,4 +1,5 @@
-"""The notices API: filters, sorting, paging and the fit score per firm."""
+"""The notices and saved-tenders APIs: filters, sorting, paging, the fit
+score per firm, save / duplicate / update / delete, and firm isolation."""
 
 from datetime import datetime, timedelta, timezone
 from decimal import Decimal
@@ -143,3 +144,97 @@ def test_one_notice_with_its_breakdown(client, db_session, headers):
     assert body["source_ref"] == "ONE"
     assert body["fit_reasons"][3] == {"rule": "deadline", "status": "not_met", "message": "The deadline has passed."}
     assert client.get("/api/notices/9999", headers=headers).status_code == 404
+
+
+# --- /api/saved-tenders ---------------------------------------------------------
+
+
+def test_save_list_update_and_delete(client, db_session, headers):
+    notice = add_notice(db_session, "S1")
+
+    created = client.post("/api/saved-tenders", headers=headers, json={"notice_id": notice.id, "note": "  Ask the bank  "})
+    assert created.status_code == 201
+    saved = created.json()
+    assert saved["status"] == "interested"
+    assert saved["note"] == "Ask the bank"
+    assert saved["notice"]["is_saved"] is True and saved["notice"]["saved_tender_id"] == saved["id"]
+
+    listed = client.get(f"/api/notices/{notice.id}", headers=headers).json()
+    assert listed["is_saved"] is True
+
+    patched = client.patch(f"/api/saved-tenders/{saved['id']}", headers=headers, json={"status": "preparing"})
+    assert patched.json()["status"] == "preparing"
+    assert patched.json()["note"] == "Ask the bank"  # untouched: it was not sent
+
+    cleared = client.patch(f"/api/saved-tenders/{saved['id']}", headers=headers, json={"note": None})
+    assert cleared.json()["note"] is None
+
+    assert client.delete(f"/api/saved-tenders/{saved['id']}", headers=headers).status_code == 204
+    assert client.get("/api/saved-tenders", headers=headers).json() == []
+    # The notice itself stays.
+    assert client.get(f"/api/notices/{notice.id}", headers=headers).status_code == 200
+
+
+def test_saving_the_same_notice_twice_is_a_conflict(client, db_session, headers):
+    notice = add_notice(db_session, "S1")
+    assert client.post("/api/saved-tenders", headers=headers, json={"notice_id": notice.id}).status_code == 201
+    again = client.post("/api/saved-tenders", headers=headers, json={"notice_id": notice.id})
+    assert again.status_code == 409
+    assert again.json()["detail"] == "You have already saved this tender."
+
+
+def test_saving_a_missing_notice_is_404(client, headers):
+    assert client.post("/api/saved-tenders", headers=headers, json={"notice_id": 9999}).status_code == 404
+
+
+def test_status_and_note_are_validated(client, db_session, headers):
+    notice = add_notice(db_session, "S1")
+    saved_id = client.post("/api/saved-tenders", headers=headers, json={"notice_id": notice.id}).json()["id"]
+
+    for body, field in [
+        ({"status": "won"}, "status"),
+        ({"status": None}, "status"),
+        ({"note": "x" * 1001}, "note"),
+    ]:
+        response = client.patch(f"/api/saved-tenders/{saved_id}", headers=headers, json=body)
+        assert response.status_code == 422, body
+        assert field in response.json()["errors"]
+
+    too_long = client.post("/api/saved-tenders", headers=headers, json={"notice_id": notice.id, "note": "x" * 1001})
+    assert too_long.status_code == 422
+    assert client.patch(f"/api/saved-tenders/{saved_id}", headers=headers, json={"note": "x" * 1000}).status_code == 200
+
+
+def test_saved_list_filters_by_status_and_sorts(client, db_session, headers):
+    late = add_notice(db_session, "LATE", deadline=NOW + timedelta(days=20))
+    soon = add_notice(db_session, "SOON", deadline=NOW + timedelta(days=2))
+    first = client.post("/api/saved-tenders", headers=headers, json={"notice_id": late.id}).json()
+    client.post("/api/saved-tenders", headers=headers, json={"notice_id": soon.id})
+    client.patch(f"/api/saved-tenders/{first['id']}", headers=headers, json={"status": "submitted"})
+
+    by_deadline = client.get("/api/saved-tenders", headers=headers).json()
+    assert [s["notice"]["source_ref"] for s in by_deadline] == ["SOON", "LATE"]
+    submitted = client.get("/api/saved-tenders?status=submitted", headers=headers).json()
+    assert [s["notice"]["source_ref"] for s in submitted] == ["LATE"]
+    assert client.get("/api/saved-tenders?status=won", headers=headers).status_code == 422
+    assert client.get("/api/saved-tenders?sort=saved_at", headers=headers).status_code == 200
+
+
+def test_firms_cannot_see_or_touch_each_others_saved_tenders(client, db_session, auth_headers):
+    notice = add_notice(db_session, "S1")
+    first = auth_headers("first@example.com", "First Builders")
+    second = auth_headers("second@example.com", "Second Builders")
+    saved_id = client.post("/api/saved-tenders", headers=first, json={"notice_id": notice.id}).json()["id"]
+
+    assert client.get("/api/saved-tenders", headers=second).json() == []
+    assert client.get(f"/api/notices/{notice.id}", headers=second).json()["is_saved"] is False
+    # Another firm's saved tender looks exactly like one that does not exist.
+    for response in (
+        client.patch(f"/api/saved-tenders/{saved_id}", headers=second, json={"note": "mine now"}),
+        client.delete(f"/api/saved-tenders/{saved_id}", headers=second),
+    ):
+        assert response.status_code == 404
+        assert response.json()["detail"] == "Saved tender not found"
+    # The second firm can still save the same notice for itself.
+    assert client.post("/api/saved-tenders", headers=second, json={"notice_id": notice.id}).status_code == 201
+    assert client.get("/api/saved-tenders", headers=first).json()[0]["note"] is None

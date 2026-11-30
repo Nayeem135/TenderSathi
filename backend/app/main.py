@@ -1,7 +1,7 @@
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from app.api import auth, health, notices, tenders
+from app.api import auth, health, notices, saved_tenders, tenders
 from app.api.errors import register_error_handlers
 from app.core.config import settings
 from app.routers import profile
@@ -23,3 +23,4 @@ app.include_router(auth.router)
 app.include_router(tenders.router)
 app.include_router(profile.router)
 app.include_router(notices.router)
+app.include_router(saved_tenders.router)

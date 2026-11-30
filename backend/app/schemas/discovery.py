@@ -60,3 +60,50 @@ class NoticePageOut(BaseModel):
     total: int
     page: int
     page_size: int
+
+
+def _clean_note(value: str | None) -> str | None:
+    if value is None:
+        return None
+    value = value.strip()
+    return value or None
+
+
+class SavedTenderIn(BaseModel):
+    notice_id: int
+    note: str | None = Field(default=None, max_length=MAX_NOTE_LENGTH)
+
+    @field_validator("note")
+    @classmethod
+    def _tidy_note(cls, value: str | None) -> str | None:
+        return _clean_note(value)
+
+
+class SavedTenderPatch(BaseModel):
+    """Only the fields sent are changed. A note of null or "" clears it."""
+
+    status: SavedStatus | None = None
+    note: str | None = Field(default=None, max_length=MAX_NOTE_LENGTH)
+
+    @field_validator("note")
+    @classmethod
+    def _tidy_note(cls, value: str | None) -> str | None:
+        return _clean_note(value)
+
+    @field_validator("status")
+    @classmethod
+    def _status_not_null(cls, value: str | None) -> str | None:
+        if value is None:
+            raise ValueError("Status cannot be empty")
+        return value
+
+
+class SavedTenderOut(BaseModel):
+    id: int
+    notice_id: int
+    status: SavedStatus
+    note: str | None
+    tender_id: int | None
+    saved_at: datetime
+    updated_at: datetime
+    notice: NoticeOut
