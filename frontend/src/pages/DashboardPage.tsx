@@ -1,18 +1,6 @@
-// DashboardPage: the first page after logging in. It greets the firm,
-// shows a few numbers, the result of the latest analysis as a chart, the
-// four steps of using TenderSathi, and the latest tenders, so a user always
-// knows where they stand and what to do next.
-import {
-  ArrowRight,
-  Building2,
-  CheckCircle2,
-  Circle,
-  FileCheck2,
-  FileText,
-  ListChecks,
-  Sparkles,
-  UploadCloud,
-} from "lucide-react";
+// DashboardPage: the first page after signing in. It shows the firm's
+// numbers, what is left to set up, the latest result and recent tenders.
+import { ArrowRight, Check, Upload } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 
@@ -22,97 +10,122 @@ import {
   getProfile,
   getReport,
   listContracts,
+  listNotices,
+  listSavedTenders,
   listTenders,
   type CompanyProfile,
   type EligibilityReport,
+  type Notice,
   type PastContract,
+  type SavedTender,
   type Tender,
 } from "../api";
 import Card from "../components/Card";
+import DateBadge from "../components/DateBadge";
 import DonutChart, { VERDICT_COLORS } from "../components/DonutChart";
 import EmptyState from "../components/EmptyState";
 import Message from "../components/Message";
+import NewsFeed, { buildNews } from "../components/NewsFeed";
 import Skeleton, { SkeletonRows } from "../components/Skeleton";
 import StatusLabel from "../components/StatusLabel";
 import TenderStatusBadge from "../components/TenderStatusBadge";
+import {
+  deadlineText,
+  formatDeadline,
+  SAVED_STATUS_LABELS,
+} from "../discovery";
 import { formatDate } from "../format";
 import { profileCompleteness } from "../profileCompleteness";
 
 function greeting(): string {
   const hour = new Date().getHours();
-  return hour < 12 ? "Good morning" : hour < 17 ? "Good afternoon" : "Good evening";
+  return hour < 12
+    ? "Good morning"
+    : hour < 17
+      ? "Good afternoon"
+      : "Good evening";
 }
 
-// A number tile. `tone` picks the colour of the icon badge.
-function StatCard({
+// One figure in the strip under the heading.
+function Figure({
   label,
   value,
   note,
-  icon,
-  tone,
 }: {
   label: string;
   value: ReactNode;
   note: string;
-  icon: ReactNode;
-  tone: string;
 }) {
   return (
-    <div className="rounded-xl bg-surface p-5 shadow-sm ring-1 ring-line">
-      <div className="flex items-start justify-between gap-3">
-        <div>
-          <p className="text-sm font-medium text-fg-4">{label}</p>
-          <p className="mt-2 text-3xl font-semibold tracking-tight text-fg tabular-nums">{value}</p>
-        </div>
-        <span className={`flex size-11 items-center justify-center rounded-xl ${tone}`}>{icon}</span>
-      </div>
-      <p className="mt-3 text-sm text-fg-4">{note}</p>
+    <div className="px-5 py-4">
+      <p className="text-sm text-fg-4">{label}</p>
+      <p className="figures mt-1 text-2xl font-medium text-fg">{value}</p>
+      <p className="mt-1 text-xs text-fg-4">{note}</p>
     </div>
   );
 }
 
-type Step = { done: boolean; title: string; text: string; to: string; action: string };
+type Step = {
+  done: boolean;
+  title: string;
+  text: string;
+  to: string;
+  action: string;
+};
 
 function StepItem({ step, number }: { step: Step; number: number }) {
   return (
-    <li className="flex items-start gap-4 py-4 first:pt-0 last:pb-0">
-      {step.done ? (
-        <CheckCircle2 aria-hidden="true" className="mt-0.5 size-6 shrink-0 text-green-600" />
-      ) : (
-        <Circle aria-hidden="true" className="mt-0.5 size-6 shrink-0 text-fg-6" />
-      )}
+    <li className="flex items-start gap-3.5 px-5 py-3.5">
+      <span
+        className={
+          "figures mt-0.5 flex size-6 shrink-0 items-center justify-center rounded-full text-xs " +
+          (step.done
+            ? "bg-brand-700 text-white dark:bg-brand-500"
+            : "border border-line-strong text-fg-4")
+        }
+      >
+        {step.done ? (
+          <Check aria-hidden="true" className="size-3.5" strokeWidth={3} />
+        ) : (
+          number
+        )}
+      </span>
       <div className="min-w-0 flex-1">
-        <p className={`font-medium ${step.done ? "text-fg-5 line-through decoration-fg-6" : "text-fg"}`}>
+        <p
+          className={`text-sm font-medium ${step.done ? "text-fg-4" : "text-fg"}`}
+        >
           <span className="sr-only">{step.done ? "Done: " : "To do: "}</span>
-          {number}. {step.title}
+          {step.title}
         </p>
         <p className="mt-0.5 text-sm text-fg-4">{step.text}</p>
       </div>
       {!step.done && (
         <Link
           to={step.to}
-          className="inline-flex shrink-0 items-center gap-1 rounded-lg px-2.5 py-1 text-sm font-medium text-accent hover:bg-accent-soft"
+          className="inline-flex shrink-0 items-center gap-1 text-sm font-medium text-accent hover:underline"
         >
           {step.action}
-          <ArrowRight aria-hidden="true" className="size-4" />
+          <ArrowRight aria-hidden="true" className="size-3.5" />
         </Link>
       )}
     </li>
   );
 }
 
-// The result of the most recent analysis, as a donut chart.
+// The result of the most recent check, as a ring chart and counts.
 function LatestReportCard({ report }: { report: EligibilityReport | null }) {
   if (!report || report.results.length === 0) {
     return (
-      <Card title="Latest result" icon={<ListChecks aria-hidden="true" className="size-5" />}>
-        <EmptyState icon={<ListChecks aria-hidden="true" className="size-6" />} title="No analysis yet">
-          Analyze a tender and its result appears here.
+      <Card title="Latest result" padded={false}>
+        <EmptyState title="Nothing checked yet">
+          Once you check a tender, you'll see at a glance how many conditions
+          you meet.
         </EmptyState>
       </Card>
     );
   }
-  const count = (status: string) => report.results.filter((item) => item.status === status).length;
+  const count = (status: string) =>
+    report.results.filter((item) => item.status === status).length;
   const met = count("met");
   const rows = [
     { status: "met" as const, value: met },
@@ -123,7 +136,6 @@ function LatestReportCard({ report }: { report: EligibilityReport | null }) {
     <Card
       title="Latest result"
       description={report.tender.title}
-      icon={<ListChecks aria-hidden="true" className="size-5" />}
       actions={
         <Link
           to={`/tenders/${report.tender.id}/report`}
@@ -135,19 +147,111 @@ function LatestReportCard({ report }: { report: EligibilityReport | null }) {
     >
       <div className="flex flex-col items-center gap-6 sm:flex-row">
         <DonutChart
-          segments={rows.map((row) => ({ value: row.value, color: VERDICT_COLORS[row.status] }))}
+          segments={rows.map((row) => ({
+            value: row.value,
+            color: VERDICT_COLORS[row.status],
+          }))}
           centerValue={`${met}/${report.results.length}`}
-          centerLabel="conditions met"
+          centerLabel="met"
         />
-        <ul className="w-full space-y-2.5">
+        <ul className="w-full divide-y divide-line-subtle">
           {rows.map((row) => (
-            <li key={row.status} className="flex items-center justify-between">
+            <li
+              key={row.status}
+              className="flex items-center justify-between py-2"
+            >
               <StatusLabel status={row.status} />
-              <span className="font-semibold text-fg tabular-nums">{row.value}</span>
+              <span className="figures text-fg">{row.value}</span>
             </li>
           ))}
         </ul>
       </div>
+    </Card>
+  );
+}
+
+// The firm's saved tenders at a glance: how many are at each stage, and
+// which open one closes next.
+function SavedTendersCard({ saved }: { saved: SavedTender[] | null }) {
+  if (saved === null) return null; // could not be loaded; the rest of the page still works
+  const active = saved.filter(
+    (item) => item.status !== "archived" && item.status !== "not_eligible",
+  );
+  const next = active
+    .filter((item) => new Date(item.notice.deadline).getTime() > Date.now())
+    .sort((a, b) => a.notice.deadline.localeCompare(b.notice.deadline))[0];
+  const stages = (["interested", "preparing", "submitted"] as const).map(
+    (status) => ({
+      status,
+      count: saved.filter((item) => item.status === status).length,
+    }),
+  );
+
+  return (
+    <Card
+      title="Saved tenders"
+      actions={
+        <Link
+          to="/saved"
+          className="text-sm font-medium text-accent hover:underline"
+        >
+          Open saved
+        </Link>
+      }
+      padded={false}
+    >
+      {saved.length === 0 ? (
+        <EmptyState title="Nothing saved yet">
+          Bookmark promising notices on{" "}
+          <Link to="/discover" className="text-accent hover:underline">
+            Discover
+          </Link>{" "}
+          to keep track of them here.
+        </EmptyState>
+      ) : (
+        <>
+          <dl className="grid grid-cols-3 divide-x divide-line-subtle border-b border-line-subtle">
+            {stages.map(({ status, count }) => (
+              <div key={status} className="px-4 py-3">
+                <dt className="text-xs text-fg-4">
+                  {SAVED_STATUS_LABELS[status]}
+                </dt>
+                <dd className="figures mt-0.5 text-xl text-fg">{count}</dd>
+              </div>
+            ))}
+          </dl>
+          <div className="px-5 py-3.5">
+            <p className="text-xs text-fg-4">Next deadline</p>
+            {next ? (
+              <>
+                <Link
+                  to={`/discover?notice=${next.notice_id}`}
+                  className="mt-0.5 block truncate text-sm font-medium text-fg hover:text-accent hover:underline"
+                >
+                  {next.notice.title}
+                </Link>
+                <p className="text-sm text-fg-3">
+                  {formatDeadline(next.notice.deadline)}{" "}
+                  <span
+                    className={
+                      "text-xs font-medium " +
+                      (deadlineText(next.notice.deadline).urgent
+                        ? "text-red-700 dark:text-red-400"
+                        : "text-fg-4")
+                    }
+                  >
+                    {deadlineText(next.notice.deadline).text}
+                  </span>
+                </p>
+              </>
+            ) : (
+              <p className="mt-0.5 text-sm text-fg-3">
+                No open deadlines among your saved tenders.
+              </p>
+            )}
+          </div>
+        </>
+      )}
     </Card>
   );
 }
@@ -157,12 +261,19 @@ export default function DashboardPage() {
   const [profile, setProfile] = useState<CompanyProfile | null>(null);
   const [contracts, setContracts] = useState<PastContract[]>([]);
   const [tenders, setTenders] = useState<Tender[]>([]);
-  const [latestReport, setLatestReport] = useState<EligibilityReport | null>(null);
+  const [latestReport, setLatestReport] = useState<EligibilityReport | null>(
+    null,
+  );
+  // null until loaded, and stays null if it fails, so the card hides
+  // itself instead of breaking the dashboard.
+  const [saved, setSaved] = useState<SavedTender[] | null>(null);
+  // The newest published notices, for the news column.
+  const [newNotices, setNewNotices] = useState<Notice[]>([]);
+  const [isNewsLoading, setIsNewsLoading] = useState(true);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState("");
 
-  // Load everything the dashboard summarises, all at once; then the report
-  // of the newest analyzed tender, if there is one.
+  // Load everything at once, then the report of the newest checked tender.
   useEffect(() => {
     Promise.all([getMe(), getProfile(), listContracts(), listTenders()])
       .then(async ([me, loadedProfile, loadedContracts, loadedTenders]) => {
@@ -170,183 +281,213 @@ export default function DashboardPage() {
         setProfile(loadedProfile);
         setContracts(loadedContracts);
         setTenders(loadedTenders);
-        const newest = loadedTenders.find((tender) => tender.status === "analyzed");
+        const newest = loadedTenders.find(
+          (tender) => tender.status === "analyzed",
+        );
         if (newest) setLatestReport(await getReport(newest.id));
       })
       .catch((problem) => setError(errorMessage(problem)))
       .finally(() => setIsLoading(false));
+    listSavedTenders({ sort: "deadline" })
+      .then(setSaved)
+      .catch(() => setSaved(null));
+    // If notices cannot be loaded, the news still shows tips and updates.
+    listNotices({ sort: "newest", page_size: 4 })
+      .then((page) => setNewNotices(page.items))
+      .catch(() => setNewNotices([]))
+      .finally(() => setIsNewsLoading(false));
   }, []);
 
   const completeness = profileCompleteness(profile);
   const analyzed = tenders.filter((tender) => tender.status === "analyzed");
+  const waiting = tenders.length - analyzed.length;
 
   const steps: Step[] = [
     {
       done: completeness === 100,
-      title: "Complete your company profile",
-      text: `Turnover, liquid assets, experience and licences. ${completeness}% done.`,
+      title: "Fill in the company profile",
+      text: `Turnover, liquid assets, years in business, trade licence, TIN and BIN. ${completeness}% filled in.`,
       to: "/profile",
-      action: "Open profile",
+      action: "Profile",
     },
     {
       done: contracts.length > 0,
-      title: "Add your past contracts",
-      text: 'Used to check "similar works" conditions.',
+      title: "Record past contracts",
+      text: 'Needed for the "similar works" clause in most tenders.',
       to: "/profile#contracts",
-      action: "Add contracts",
+      action: "Add",
     },
     {
       done: tenders.length > 0,
       title: "Upload a tender document",
-      text: "The PDF published by the procuring entity.",
+      text: "The PDF downloaded from e-GP or the procuring entity.",
       to: "/tenders",
       action: "Upload",
     },
     {
       done: analyzed.length > 0,
-      title: "Analyze it and read the report",
-      text: "See which conditions you meet, and why.",
+      title: "Run the check",
+      text: "Each qualification criterion is marked met, not met or to check by hand.",
       to: "/tenders",
-      action: "Analyze",
+      action: "Tenders",
     },
   ];
   const stepsDone = steps.filter((step) => step.done).length;
 
+  // One friendly sentence about where the firm stands right now.
+  const notMet =
+    latestReport?.results.filter((item) => item.status === "not_met").length ??
+    0;
+  const status =
+    tenders.length === 0
+      ? "Let's get your first tender checked. It only takes a few minutes."
+      : waiting > 0
+        ? `You have ${waiting} tender${waiting === 1 ? "" : "s"} waiting to be checked.`
+        : notMet > 0
+          ? `Your latest tender has ${notMet} condition${notMet === 1 ? "" : "s"} to sort out before you bid.`
+          : "You're all caught up. Nice work.";
+
   return (
-    <div className="space-y-6">
-      {/* Welcome banner. */}
-      <section className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-brand-700 via-brand-800 to-brand-950 px-6 py-7 text-white shadow-lg shadow-brand-900/20 sm:px-8">
-        {/* A faint grid and glow, purely decorative. */}
-        <div
-          aria-hidden="true"
-          className="absolute inset-0 opacity-[0.07] [background-image:linear-gradient(white_1px,transparent_1px),linear-gradient(90deg,white_1px,transparent_1px)] [background-size:28px_28px]"
-        />
-        <div aria-hidden="true" className="absolute -top-20 -right-10 size-72 rounded-full bg-brand-400/30 blur-3xl" />
-        <div className="relative flex flex-wrap items-center justify-between gap-5">
+    <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_20rem]">
+      <div className="min-w-0 space-y-6">
+        <div className="flex flex-wrap items-end justify-between gap-4">
           <div>
-            <p className="text-sm font-medium text-brand-200">{greeting()}</p>
-            <h1 className="mt-1 text-2xl font-semibold tracking-tight sm:text-3xl">
-              {isLoading ? "Welcome" : firmName || "Welcome"}
-            </h1>
-            <p className="mt-2 max-w-xl text-brand-100">
-              {stepsDone === steps.length
-                ? "Everything is set up. Upload a new tender any time to check your eligibility."
-                : `You have finished ${stepsDone} of ${steps.length} setup steps. Complete them to get accurate eligibility reports.`}
-            </p>
+            <p className="text-sm text-fg-4">{greeting()}</p>
+            {isLoading ? (
+              <Skeleton className="mt-2 h-8 w-56" />
+            ) : (
+              <h1 className="mt-1 text-2xl font-semibold text-fg">
+                {firmName || "Overview"}
+              </h1>
+            )}
+            {!isLoading && <p className="mt-1 text-fg-3">{status}</p>}
           </div>
           <Link
             to="/tenders"
-            className="inline-flex items-center gap-2 rounded-lg bg-white px-4 py-2.5 text-sm font-semibold text-brand-800 shadow-sm hover:bg-brand-50"
+            className="inline-flex items-center gap-2 rounded-md bg-brand-700 px-4 py-2 text-sm font-medium text-white hover:bg-brand-800 dark:bg-brand-500 dark:hover:bg-brand-400"
           >
-            <UploadCloud aria-hidden="true" className="size-4" />
-            Upload a tender
+            <Upload aria-hidden="true" className="size-4" />
+            Upload tender
           </Link>
         </div>
-      </section>
 
-      <Message kind="error">{error}</Message>
+        <Message kind="error">{error}</Message>
 
-      <div className="grid gap-4 sm:grid-cols-3">
         {isLoading ? (
-          [0, 1, 2].map((key) => <Skeleton key={key} className="h-36 rounded-xl" />)
+          <Skeleton className="h-28 rounded-lg" />
         ) : (
-          <>
-            <StatCard
+          <div className="grid divide-y divide-line rounded-lg border border-line bg-surface sm:grid-cols-3 sm:divide-x sm:divide-y-0">
+            <Figure
               label="Tenders uploaded"
               value={tenders.length}
-              note={tenders.length ? `Latest on ${formatDate(tenders[0].uploaded_at)}` : "None yet"}
-              icon={<FileText aria-hidden="true" className="size-5" />}
-              tone="bg-accent-soft text-accent"
+              note={
+                tenders.length
+                  ? `Last on ${formatDate(tenders[0].uploaded_at)}`
+                  : "None yet"
+              }
             />
-            <StatCard
-              label="Tenders analyzed"
+            <Figure
+              label="Checked"
               value={analyzed.length}
-              note={`${tenders.length - analyzed.length} waiting for analysis`}
-              icon={<FileCheck2 aria-hidden="true" className="size-5" />}
-              tone="bg-violet-50 dark:bg-violet-500/10 text-violet-700 dark:text-violet-300"
+              note={waiting ? `${waiting} not checked yet` : "All up to date"}
             />
-            <StatCard
-              label="Profile complete"
+            <Figure
+              label="Profile filled in"
               value={`${completeness}%`}
-              note={`${contracts.length} past contract${contracts.length === 1 ? "" : "s"} recorded`}
-              icon={<Building2 aria-hidden="true" className="size-5" />}
-              tone={completeness === 100 ? "bg-green-50 dark:bg-green-500/10 text-green-700 dark:text-green-400" : "bg-amber-50 dark:bg-amber-500/10 text-amber-700 dark:text-amber-300"}
+              note={`${contracts.length} past contract${contracts.length === 1 ? "" : "s"} on record`}
             />
-          </>
+          </div>
         )}
-      </div>
 
-      <div className="grid gap-6 lg:grid-cols-5">
-        <div className="space-y-6 lg:col-span-3">
-          <Card
-            title={stepsDone === steps.length ? "You're all set" : "Getting started"}
-            description={`${stepsDone} of ${steps.length} steps done`}
-            icon={<Sparkles aria-hidden="true" className="size-5" />}
-          >
-            {/* A thin bar showing how many steps are done. */}
-            <div
-              className="mb-5 h-2 overflow-hidden rounded-full bg-surface-subtle"
-              role="progressbar"
-              aria-label="Steps done"
-              aria-valuenow={stepsDone}
-              aria-valuemin={0}
-              aria-valuemax={steps.length}
+        <div className="grid gap-6 lg:grid-cols-2">
+          <div>
+            <Card
+              title={stepsDone === steps.length ? "Setup complete" : "Setup"}
+              description={
+                stepsDone === steps.length
+                  ? "Everything is in place. Keep your profile up to date after each audit."
+                  : `${stepsDone} of ${steps.length} done. Finish these and your reports will be far more accurate.`
+              }
+              padded={false}
             >
-              <div
-                className="h-full rounded-full bg-gradient-to-r from-brand-500 to-brand-700 transition-all"
-                style={{ width: `${(stepsDone / steps.length) * 100}%` }}
-              />
-            </div>
-            <ol className="divide-y divide-line-subtle">
-              {steps.map((step, index) => (
-                <StepItem key={step.title} step={step} number={index + 1} />
-              ))}
-            </ol>
-          </Card>
-        </div>
-
-        <div className="space-y-6 lg:col-span-2">
-          {isLoading ? <Skeleton className="h-64 rounded-xl" /> : <LatestReportCard report={latestReport} />}
-
-          <Card
-            title="Recent tenders"
-            icon={<FileText aria-hidden="true" className="size-5" />}
-            actions={
-              tenders.length > 0 && (
-                <Link to="/tenders" className="text-sm font-medium text-accent hover:underline">
-                  View all
-                </Link>
-              )
-            }
-            padded={false}
-          >
-            {isLoading ? (
-              <SkeletonRows rows={2} label="Loading tenders…" />
-            ) : tenders.length === 0 ? (
-              <EmptyState icon={<FileText aria-hidden="true" className="size-6" />} title="No tenders yet">
-                Upload a tender PDF to get started.
-              </EmptyState>
-            ) : (
-              <ul className="divide-y divide-line-subtle">
-                {tenders.slice(0, 5).map((tender) => (
-                  <li key={tender.id}>
-                    <Link
-                      to={tender.status === "analyzed" ? `/tenders/${tender.id}/report` : "/tenders"}
-                      className="flex items-center justify-between gap-3 px-5 py-3.5 hover:bg-surface-muted"
-                    >
-                      <div className="min-w-0">
-                        <p className="truncate text-sm font-medium text-fg">{tender.title}</p>
-                        <p className="text-xs text-fg-4">Uploaded {formatDate(tender.uploaded_at)}</p>
-                      </div>
-                      <TenderStatusBadge status={tender.status} />
-                    </Link>
-                  </li>
+              <ol className="divide-y divide-line-subtle">
+                {steps.map((step, index) => (
+                  <StepItem key={step.title} step={step} number={index + 1} />
                 ))}
-              </ul>
+              </ol>
+            </Card>
+          </div>
+
+          <div className="space-y-6">
+            {isLoading ? (
+              <Skeleton className="h-64 rounded-lg" />
+            ) : (
+              <LatestReportCard report={latestReport} />
             )}
-          </Card>
+
+            {!isLoading && <SavedTendersCard saved={saved} />}
+
+            <Card
+              title="Recent tenders"
+              actions={
+                tenders.length > 0 && (
+                  <Link
+                    to="/tenders"
+                    className="text-sm font-medium text-accent hover:underline"
+                  >
+                    All tenders
+                  </Link>
+                )
+              }
+              padded={false}
+            >
+              {isLoading ? (
+                <SkeletonRows rows={2} label="Loading tenders…" />
+              ) : tenders.length === 0 ? (
+                <EmptyState title="No tenders uploaded">
+                  Got a tender you're thinking of bidding on? Upload it and
+                  we'll go through it with you.
+                </EmptyState>
+              ) : (
+                <ul className="divide-y divide-line-subtle">
+                  {tenders.slice(0, 5).map((tender) => (
+                    <li key={tender.id}>
+                      <Link
+                        to={
+                          tender.status === "analyzed"
+                            ? `/tenders/${tender.id}/report`
+                            : "/tenders"
+                        }
+                        className="flex items-center justify-between gap-3 px-5 py-3 hover:bg-surface-muted"
+                      >
+                        <div className="min-w-0">
+                          <p className="truncate text-sm font-medium text-fg">
+                            {tender.title}
+                          </p>
+                          <p className="text-xs text-fg-4">
+                            {formatDate(tender.uploaded_at)}
+                          </p>
+                        </div>
+                        <TenderStatusBadge status={tender.status} />
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </Card>
+          </div>
         </div>
       </div>
+
+      {/* News on the right; under everything else on narrower screens. */}
+      <aside className="xl:sticky xl:top-20 xl:self-start">
+        <NewsFeed
+          items={buildNews(newNotices, saved ?? [])}
+          isLoading={isNewsLoading}
+        />
+      </aside>
+
+      <DateBadge />
     </div>
   );
 }
