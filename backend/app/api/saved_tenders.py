@@ -6,6 +6,9 @@ another firm is answered with the same 404 as one that does not exist, so
 guessing ids reveals nothing.
 """
 
+import io
+import urllib.error
+import urllib.request
 from typing import Annotated
 
 from fastapi import APIRouter, HTTPException, Query, status
@@ -14,7 +17,9 @@ from sqlalchemy.exc import IntegrityError
 
 from app.api.deps import CurrentUser, DbSession
 from app.api.notices import FirmView, firm_id_of
-from app.models import SavedTender, TenderNotice
+from app.api.tenders import run_analysis
+from app.core.config import settings
+from app.models import SavedTender, Tender, TenderNotice
 from app.schemas.discovery import (
     SavedSort,
     SavedStatus,
@@ -22,8 +27,11 @@ from app.schemas.discovery import (
     SavedTenderOut,
     SavedTenderPatch,
 )
+from app.services import tender_storage
 
 router = APIRouter(prefix="/api/saved-tenders", tags=["discovery"])
+
+DOWNLOAD_TIMEOUT_SECONDS = 30
 
 
 def _out(view: FirmView, saved: SavedTender) -> SavedTenderOut:
@@ -116,3 +124,75 @@ def delete_saved(saved_id: int, current_user: CurrentUser, db: DbSession) -> Non
     saved = _own_saved(db, firm_id_of(current_user), saved_id)
     db.delete(saved)
     db.commit()
+
+
+# --- analysing the notice's document ------------------------------------------
+
+
+class DownloadError(Exception):
+    pass
+
+
+def download_pdf(url: str) -> bytes:
+    """Fetch the document, refusing anything that is not http(s) or is over
+    the upload limit. Replaced in tests, so they never use the network."""
+    if not url.lower().startswith(("https://", "http://")):
+        raise DownloadError("the link is not a web address")
+    limit = settings.max_upload_size_mb * 1024 * 1024
+    request = urllib.request.Request(url, headers={"User-Agent": "TenderSathi document fetcher"})
+    try:
+        with urllib.request.urlopen(request, timeout=DOWNLOAD_TIMEOUT_SECONDS) as response:  # noqa: S310
+            data = response.read(limit + 1)
+    except (urllib.error.URLError, TimeoutError, OSError) as exc:
+        raise DownloadError(str(getattr(exc, "reason", exc))) from None
+    if len(data) > limit:
+        raise DownloadError(f"the file is larger than {settings.max_upload_size_mb} MB")
+    return data
+
+
+def _ask_for_upload(reason: str) -> HTTPException:
+    return HTTPException(
+        status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+        detail=(
+            f"{reason} Download the tender document from the procuring entity and upload it "
+            "on the Tenders page to analyse it."
+        ),
+    )
+
+
+@router.post("/{saved_id}/analyze", response_model=SavedTenderOut)
+def analyze_saved(saved_id: int, current_user: CurrentUser, db: DbSession) -> SavedTenderOut:
+    """Make a tender from the notice's PDF and run the usual analysis.
+
+    The tender is remembered on the saved tender (tender_id), so the report
+    can be opened later and analysing again reuses it instead of
+    downloading the document a second time.
+    """
+    firm_id = firm_id_of(current_user)
+    saved = _own_saved(db, firm_id, saved_id)
+    notice = saved.notice
+
+    tender = db.get(Tender, saved.tender_id) if saved.tender_id else None
+    if tender is None or tender.firm_id != firm_id:
+        url = notice.document_url
+        if not url or not url.lower().split("?")[0].endswith(".pdf"):
+            raise _ask_for_upload("This notice has no link to a PDF tender document.")
+        try:
+            data = download_pdf(url)
+            file_path = tender_storage.save_tender_pdf(io.BytesIO(data), firm_id)
+        except DownloadError as exc:
+            raise _ask_for_upload(f"The tender document could not be downloaded ({exc}).") from None
+        except tender_storage.NotAPdfError:
+            raise _ask_for_upload("The linked document is not a PDF.") from None
+        except tender_storage.FileTooLargeError:
+            raise _ask_for_upload(f"The linked document is larger than {settings.max_upload_size_mb} MB.") from None
+
+        tender = Tender(firm_id=firm_id, title=notice.title[:255], file_path=file_path)
+        db.add(tender)
+        db.flush()
+        saved.tender_id = tender.id
+        db.commit()
+
+    run_analysis(db, tender)
+    db.refresh(saved)
+    return _out(FirmView(db, firm_id), saved)

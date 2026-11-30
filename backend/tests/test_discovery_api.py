@@ -1,11 +1,16 @@
 """The notices and saved-tenders APIs: filters, sorting, paging, the fit
-score per firm, save / duplicate / update / delete, and firm isolation."""
+score per firm, save / duplicate / update / delete, firm isolation, and
+analysing a saved notice's document."""
 
 from datetime import datetime, timedelta, timezone
 from decimal import Decimal
 
+import pymupdf
 import pytest
 
+from app.ai import gemini
+from app.api import saved_tenders
+from app.core.config import settings
 from app.models import TenderNotice
 
 NOW = datetime.now(timezone.utc)
@@ -232,9 +237,88 @@ def test_firms_cannot_see_or_touch_each_others_saved_tenders(client, db_session,
     for response in (
         client.patch(f"/api/saved-tenders/{saved_id}", headers=second, json={"note": "mine now"}),
         client.delete(f"/api/saved-tenders/{saved_id}", headers=second),
+        client.post(f"/api/saved-tenders/{saved_id}/analyze", headers=second),
     ):
         assert response.status_code == 404
         assert response.json()["detail"] == "Saved tender not found"
     # The second firm can still save the same notice for itself.
     assert client.post("/api/saved-tenders", headers=second, json={"notice_id": notice.id}).status_code == 201
     assert client.get("/api/saved-tenders", headers=first).json()[0]["note"] is None
+
+
+# --- POST /api/saved-tenders/{id}/analyze ---------------------------------------
+
+
+def pdf_bytes() -> bytes:
+    document = pymupdf.open()
+    document.new_page().insert_text((72, 72), "Invitation for tender: road works")
+    data = document.tobytes()
+    document.close()
+    return data
+
+
+@pytest.fixture
+def fallback(tmp_path, monkeypatch):
+    monkeypatch.setattr(settings, "upload_dir", str(tmp_path))
+    monkeypatch.setattr(settings, "gemini_api_key", "")
+
+    def no_network(*args, **kwargs):
+        raise AssertionError("Gemini must not be called in fallback mode")
+
+    monkeypatch.setattr(gemini, "generate_json", no_network)
+
+
+def test_analyze_downloads_the_pdf_and_links_the_report(client, db_session, headers, fallback, monkeypatch):
+    downloads = []
+    monkeypatch.setattr(saved_tenders, "download_pdf", lambda url: downloads.append(url) or pdf_bytes())
+    notice = add_notice(db_session, "S1", document_url="https://tenders.example.org/S1.pdf")
+    saved_id = client.post("/api/saved-tenders", headers=headers, json={"notice_id": notice.id}).json()["id"]
+
+    analysed = client.post(f"/api/saved-tenders/{saved_id}/analyze", headers=headers)
+
+    assert analysed.status_code == 200, analysed.text
+    tender_id = analysed.json()["tender_id"]
+    assert tender_id is not None
+    report = client.get(f"/api/tenders/{tender_id}/report", headers=headers).json()
+    assert report["tender"]["title"] == "Notice S1"
+    assert len(report["results"]) > 0
+
+    # Analysing again reuses the tender instead of downloading again.
+    again = client.post(f"/api/saved-tenders/{saved_id}/analyze", headers=headers)
+    assert again.json()["tender_id"] == tender_id
+    assert downloads == ["https://tenders.example.org/S1.pdf"]
+
+
+@pytest.mark.parametrize(
+    ("url", "download", "message"),
+    [
+        (None, None, "has no link to a PDF"),
+        ("https://example.org/notice.html", None, "has no link to a PDF"),
+        ("https://example.org/a.pdf", b"<html>not a pdf</html>", "is not a PDF"),
+        ("https://example.org/a.pdf", saved_tenders.DownloadError("timed out"), "could not be downloaded (timed out)"),
+    ],
+)
+def test_analyze_asks_for_an_upload_when_it_cannot_get_a_pdf(
+    client, db_session, headers, fallback, monkeypatch, url, download, message
+):
+    def fake_download(_url):
+        if isinstance(download, Exception):
+            raise download
+        return download
+
+    monkeypatch.setattr(saved_tenders, "download_pdf", fake_download)
+    notice = add_notice(db_session, "S1", document_url=url)
+    saved_id = client.post("/api/saved-tenders", headers=headers, json={"notice_id": notice.id}).json()["id"]
+
+    response = client.post(f"/api/saved-tenders/{saved_id}/analyze", headers=headers)
+
+    assert response.status_code == 422
+    detail = response.json()["detail"]
+    assert message in detail
+    assert "upload it on the Tenders page" in detail
+    assert client.get("/api/saved-tenders", headers=headers).json()[0]["tender_id"] is None
+
+
+def test_download_refuses_non_web_links():
+    with pytest.raises(saved_tenders.DownloadError):
+        saved_tenders.download_pdf("file:///etc/passwd")

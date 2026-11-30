@@ -116,7 +116,12 @@ def analyze_tender(tender_id: int, current_user: CurrentUser, db: DbSession) -> 
     With a Gemini key this can take a while for a long document. Without
     one, the sample conditions are used (fallback mode).
     """
-    tender = _own_tender(db, current_user, tender_id)
+    return run_analysis(db, _own_tender(db, current_user, tender_id))
+
+
+def run_analysis(db: DbSession, tender: Tender) -> AnalysisOut:
+    """Analyse a tender the caller has already checked belongs to the firm.
+    Also used by saved tenders (app/api/saved_tenders.py)."""
 
     def fail(status_code: int, detail: str) -> HTTPException:
         # Earlier conditions and results are kept; only the status changes.
