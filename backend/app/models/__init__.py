@@ -1,6 +1,7 @@
 """Import every model here so Alembic autogenerate sees it."""
 
 from app.models.company import CompanyProfile, PastContract
+from app.models.discovery import NOTICE_CATEGORIES, SAVED_STATUSES, SavedTender, TenderNotice
 from app.models.firm import Firm
 from app.models.tender import Condition, EligibilityResult, Tender
 from app.models.user import User
@@ -10,7 +11,11 @@ __all__ = [
     "Condition",
     "EligibilityResult",
     "Firm",
+    "NOTICE_CATEGORIES",
     "PastContract",
+    "SAVED_STATUSES",
+    "SavedTender",
     "Tender",
+    "TenderNotice",
     "User",
 ]
