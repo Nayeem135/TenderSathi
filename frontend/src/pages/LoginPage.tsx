@@ -1,6 +1,7 @@
 // LoginPage: the email and password form (FR-01).
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm } from "react-hook-form";
+import { Lock, Mail } from "lucide-react";
 import { Link, Navigate, useLocation, useNavigate } from "react-router-dom";
 
 import { errorMessage } from "../api";
@@ -11,6 +12,7 @@ import Button from "../components/Button";
 import Field from "../components/Field";
 import Message from "../components/Message";
 import PasswordField from "../components/PasswordField";
+import SocialSignIn from "../components/SocialSignIn";
 
 export default function LoginPage() {
   const { token, login } = useAuth();
@@ -53,13 +55,13 @@ export default function LoginPage() {
 
   return (
     <AuthShell
-      title="Welcome back"
-      subtitle="Log in to check your firm's eligibility for tenders."
+      title="Welcome back!"
+      subtitle="Sign in to check your eligibility, follow your saved tenders and pick up where you left off."
       footer={
         <>
-          No account yet?{" "}
+          Don't have an account?{" "}
           <Link to="/register" className="font-medium text-accent hover:underline">
-            Register your firm
+            Register
           </Link>
         </>
       }
@@ -73,23 +75,28 @@ export default function LoginPage() {
             value changes and ref. */}
         <Field
           label="Email"
+          icon={<Mail className="size-4" />}
           type="email"
           autoComplete="email"
-          placeholder="you@company.com"
+          placeholder="Enter your email"
           {...register("email")}
           error={errors.email?.message}
         />
         <PasswordField
           label="Password"
+          icon={<Lock className="size-4" />}
           autoComplete="current-password"
           {...register("password")}
           error={errors.password?.message}
         />
 
         <Button type="submit" size="lg" isLoading={isSubmitting} className="w-full">
-          {isSubmitting ? "Logging in…" : "Log in"}
+          {isSubmitting ? "Signing in…" : "Sign In"}
         </Button>
       </form>
+
+      <SocialSignIn />
+      <p className="mt-5 text-center text-xs text-fg-4">Your tenders and reports are private to your firm.</p>
     </AuthShell>
   );
 }

@@ -1,6 +1,7 @@
 // RegisterPage: creates a user and their firm, then logs them in (FR-01).
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm } from "react-hook-form";
+import { Building2, Lock, Mail } from "lucide-react";
 import { Link, Navigate, useNavigate } from "react-router-dom";
 
 import { ApiError, errorMessage, register as registerUser } from "../api";
@@ -61,13 +62,14 @@ export default function RegisterPage() {
 
   return (
     <AuthShell
-      title="Register your firm"
-      subtitle="Create a free account. It takes less than a minute."
+      showcase={false}
+      title="Create your account"
+      subtitle="Register your firm to start checking tenders. Turnover, licences and past contracts can be added later."
       footer={
         <>
-          Already registered?{" "}
+          Already have an account?{" "}
           <Link to="/login" className="font-medium text-accent hover:underline">
-            Log in
+            Sign in
           </Link>
         </>
       }
@@ -77,21 +79,24 @@ export default function RegisterPage() {
 
         <Field
           label="Firm name"
+          icon={<Building2 className="size-4" />}
           autoComplete="organization"
-          placeholder="e.g. Rahman Builders Ltd"
+          placeholder="Rahman Builders Ltd."
           {...register("firmName")}
           error={errors.firmName?.message}
         />
         <Field
           label="Email"
+          icon={<Mail className="size-4" />}
           type="email"
           autoComplete="email"
-          placeholder="you@company.com"
+          placeholder="Enter your email"
           {...register("email")}
           error={errors.email?.message}
         />
         <PasswordField
           label="Password"
+          icon={<Lock className="size-4" />}
           autoComplete="new-password"
           {...register("password")}
           error={errors.password?.message}
@@ -100,6 +105,7 @@ export default function RegisterPage() {
         />
         <PasswordField
           label="Confirm password"
+          icon={<Lock className="size-4" />}
           autoComplete="new-password"
           {...register("confirm")}
           error={errors.confirm?.message}
@@ -108,6 +114,9 @@ export default function RegisterPage() {
         <Button type="submit" size="lg" isLoading={isSubmitting} className="w-full">
           {isSubmitting ? "Creating account…" : "Create account"}
         </Button>
+        <p className="text-center text-xs text-fg-4">
+          Free to use. We only use your email to sign you in.
+        </p>
       </form>
     </AuthShell>
   );
