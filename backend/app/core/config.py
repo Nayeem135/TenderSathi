@@ -34,6 +34,9 @@ class Settings(BaseSettings):
     gemini_api_key: str = ""
     gemini_model: str = "gemini-3.5-flash-lite"
 
+    # The address of the web app, used for links in emails.
+    app_url: str = "http://localhost:5173"
+
     # ---- live notices from e-GP (app/discovery/egp.py) ----
     # Hours between automatic e-GP imports while the API runs. 0 = off; run
     # `python -m app.scripts.import_notices --egp` by hand instead.
@@ -43,6 +46,14 @@ class Settings(BaseSettings):
     egp_page_size: int = Field(default=50, gt=0, le=100)
     # Seconds to wait between two requests to e-GP, to keep the load light.
     egp_request_delay: float = Field(default=2.0, ge=0)
+
+    # ---- sign in with Google / Apple (app/api/social_auth.py) ----
+    # Empty = that button tells the user it is not set up.
+    google_client_id: str = ""
+    # The Services ID from the Apple developer account, and the return URL
+    # registered for it (must be https in production).
+    apple_client_id: str = ""
+    apple_redirect_uri: str = ""
 
     @property
     def cors_origin_list(self) -> list[str]:

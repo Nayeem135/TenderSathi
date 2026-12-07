@@ -6,11 +6,11 @@ alembic>=1.14
 pydantic-settings>=2.6
 email-validator>=2.2
 bcrypt>=4.2
-PyJWT>=2.9
+PyJWT[crypto]>=2.9
 python-multipart>=0.0.12
 PyMuPDF>=1.24
 google-genai>=3.3
-# e-GP notices
+# e-GP notices, and Google / Apple sign-in keys
 httpx>=0.27
 
 # Testing
