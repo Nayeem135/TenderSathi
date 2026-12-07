@@ -28,3 +28,9 @@ Thumbs.db
 
 # Reminder emails saved locally when no SMTP server is set
 backend/outbox/
+
+# TypeScript build cache
+*.tsbuildinfo
+
+# Android app builds (APK files)
+frontend/android-build/

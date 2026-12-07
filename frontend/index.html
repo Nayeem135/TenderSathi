@@ -3,9 +3,19 @@
   <head>
     <meta charset="UTF-8" />
     <!-- Makes the page fit the width of a phone screen. -->
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <!-- viewport-fit=cover lets the installed app use the whole screen on
+         phones with a notch; the layout keeps clear of it (safe-area insets). -->
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <meta name="description" content="Check a tender's qualification criteria against your firm's records." />
     <title>TenderSathi</title>
+    <!-- Installable app (PWA): name, icons and colours for the home screen. -->
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <meta name="theme-color" content="#1d4ed8" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="TenderSathi" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+    <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
     <!-- The small icon in the browser tab: the TenderSathi mark. -->
     <link
       rel="icon"

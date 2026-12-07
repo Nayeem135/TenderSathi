@@ -9,6 +9,14 @@ import { AuthProvider } from "./auth";
 import { ThemedToaster } from "./components/ThemeSwitcher";
 import { ThemeProvider } from "./theme";
 import "./index.css";
+import { setupNativeApp } from "./native";
+import { listenForInstallPrompt, registerServiceWorker } from "./pwa";
+
+// The installable phone / desktop app: see pwa.ts and public/sw.js.
+registerServiceWorker();
+listenForInstallPrompt();
+// The Android app (Capacitor): back button, links, status bar. See native.ts.
+setupNativeApp();
 
 createRoot(document.getElementById("root")!).render(
   // StrictMode shows extra warnings during development. It changes nothing

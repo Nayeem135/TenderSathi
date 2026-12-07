@@ -8,10 +8,11 @@
 //    ("you are not logged in", for example because the token has expired).
 
 import { mockRequest } from "./mocks";
+import { apiBaseUrl } from "./native";
 
 // import.meta.env holds the values from the .env file. If VITE_API_URL is
-// not set, fall back to the usual local backend address.
-const BASE_URL: string = import.meta.env.VITE_API_URL ?? "http://localhost:8000";
+// not set, fall back to the usual local backend address. In the Android app
+// the address is the one entered on the sign-in screen (see native.ts).
 
 // With VITE_USE_MOCKS=true in .env, no request reaches the backend; the
 // pretend backend in mocks.ts answers instead. See that file.
@@ -94,7 +95,7 @@ export async function request<T>(path: string, options: RequestOptions = {}): Pr
   } else {
     let response: Response;
     try {
-      response = await fetch(BASE_URL + path, {
+      response = await fetch(apiBaseUrl() + path, {
         method,
         headers,
         body: isForm ? body : body ? JSON.stringify(body) : undefined,
@@ -161,6 +162,84 @@ export function login(email: string, password: string): Promise<{ access_token: 
 // The logged-in user and their firm.
 export function getMe(): Promise<User> {
   return request<User>("/api/auth/me");
+}
+
+// ---- the public website ------------------------------------------------------
+
+// A published notice as the website shows it, before anyone signs in.
+export type PublicNotice = {
+  id: number;
+  source: string;
+  source_ref: string;
+  title: string;
+  procuring_entity: string;
+  category: NoticeCategory;
+  location: string | null;
+  deadline: string;
+  published_at: string | null;
+};
+
+export type PublicSummary = {
+  open_notices: number;
+  live_egp_notices: number;
+  districts: number;
+  latest: PublicNotice[];
+};
+
+export function getPublicSummary(): Promise<PublicSummary> {
+  return request<PublicSummary>("/api/public/summary", { auth: false });
+}
+
+// ---- sign in with Google / Apple --------------------------------------------
+
+// Which providers the server has set up. null means that button is off.
+export type AuthProviders = {
+  google_client_id: string | null;
+  apple_client_id: string | null;
+  apple_redirect_uri: string | null;
+};
+
+export function getAuthProviders(): Promise<AuthProviders> {
+  return request<AuthProviders>("/api/auth/providers", { auth: false });
+}
+
+// Sends the ID token from Google or Apple. For a new account the server
+// answers 422 with a firm_name field error; send again with firmName.
+export function socialSignIn(
+  provider: "google" | "apple",
+  idToken: string,
+  firmName?: string,
+): Promise<{ access_token: string }> {
+  const body =
+    provider === "google" ? { credential: idToken, firm_name: firmName } : { id_token: idToken, firm_name: firmName };
+  return request<{ access_token: string }>(`/api/auth/${provider}`, { method: "POST", body, auth: false });
+}
+
+// ---- deadline reminder emails -------------------------------------------------
+
+export type ReminderSettings = {
+  email: string;
+  email_reminders: boolean;
+  // Days before a deadline when a reminder goes out, e.g. [1, 3, 7].
+  reminder_days: number[];
+  // "smtp": real emails. "outbox": saved as files on the server.
+  delivery: "smtp" | "outbox";
+  server_enabled: boolean;
+};
+
+export function getReminderSettings(): Promise<ReminderSettings> {
+  return request<ReminderSettings>("/api/notifications/settings");
+}
+
+export function updateReminderSettings(emailReminders: boolean): Promise<ReminderSettings> {
+  return request<ReminderSettings>("/api/notifications/settings", {
+    method: "PUT",
+    body: { email_reminders: emailReminders },
+  });
+}
+
+export function sendTestReminder(): Promise<{ delivery: string; detail: string; tenders: number }> {
+  return request("/api/notifications/test", { method: "POST" });
 }
 
 // ---- company profile (FR-02) -------------------------------------------------

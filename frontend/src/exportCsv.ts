@@ -1,5 +1,7 @@
 // Saves an eligibility report as a CSV file, which opens in Excel or
 // Google Sheets, so the report can be shared, filtered or annotated.
+import { IS_NATIVE, shareCsv } from "./native";
+
 import type { ReportItem } from "./api";
 import { formatCategory } from "./format";
 
@@ -31,6 +33,16 @@ export function csvFileName(title: string): string {
     .replace(/[^a-z0-9]+/g, "-")
     .replace(/^-|-$/g, "");
   return `eligibility-report${slug ? `-${slug}` : ""}.csv`;
+}
+
+// In the Android app there is no "download": the file is shared instead.
+export async function saveCsv(fileName: string, csv: string): Promise<"downloaded" | "shared"> {
+  if (IS_NATIVE) {
+    await shareCsv(fileName, csv);
+    return "shared";
+  }
+  downloadCsv(fileName, csv);
+  return "downloaded";
 }
 
 export function downloadCsv(fileName: string, csv: string): void {
