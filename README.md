@@ -87,6 +87,40 @@ A non-PDF returns `415` and a file over `MAX_UPLOAD_SIZE_MB` (default 20) return
 both with `errors.file`. If `title` is omitted, the file name is used. Files are stored
 under `backend/uploads/` (gitignored).
 
+## Tender analysis
+
+All need the bearer token. Another firm's tender returns `404`, the same as one that
+does not exist.
+
+| Endpoint | Body | Success |
+| --- | --- | --- |
+| `POST /api/tenders/{id}/analyze` | — | `200` `{tender, conditions, summary}` |
+| `GET /api/tenders/{id}/conditions` | — | `200` list of conditions, in document order |
+| `GET /api/tenders/{id}/report` | — | `200` `{tender, summary, results}` |
+| `DELETE /api/tenders/{id}` | — | `204`; also deletes its conditions, results and PDF |
+
+`analyze` extracts the conditions (`app/ai/extractor.py`), then checks each one against
+the firm's saved company profile and past contracts (`app/ai/matcher.py`). Running it
+again replaces the earlier conditions and results, so run it again after changing the
+profile. The tender's `status` becomes `analyzed`, or `failed` if the PDF has no text
+(`422`, e.g. a scanned PDF) or Gemini fails (`502`). A failed run keeps the earlier
+analysis.
+
+`summary` is `{met, not_met, needs_review, total, headline}`, where `headline` reads like
+`"9 of 11 conditions met"`. Each item in `results` is a condition with its `status`
+(`met`, `not_met` or `needs_review`) and a one-sentence `reason`.
+
+A condition's `category` is one of `experience`, `turnover`, `liquid_assets`,
+`similar_contracts`, `required_document`, `tender_security` or `other`.
+
+How the analysis works, and why numeric conditions are checked with rules rather than
+the LLM, is explained in [backend/app/ai/README.md](backend/app/ai/README.md).
+
+Without `GEMINI_API_KEY` in `.env` (fallback mode), the conditions come from
+`app/ai/sample_conditions.json`, numeric conditions are still checked, and text
+conditions are marked `needs_review`. Nothing goes over the network, so the demo works
+offline.
+
 ## Company profile
 
 All need the bearer token and only touch the caller's own firm.
@@ -111,3 +145,16 @@ alembic upgrade head                           # apply migrations
 ```
 
 New models must be imported in `app/models/__init__.py` so Alembic can see them.
+
+## Live e-GP notices
+
+```
+python -m app.scripts.import_notices --egp             # from backend/, 4 pages of 50
+python -m app.scripts.import_notices --egp --pages 10
+```
+
+Reads the public "All tenders" list on e-GP (no login), stores each live notice with
+`source="egp"` and the e-GP tender ID, and links back to e-GP for the full notice.
+Importing again updates notices instead of copying them. With `EGP_SYNC_HOURS` above 0
+the API also imports on that schedule. What was checked in e-GP's terms first, and how
+the load is kept light, is at the top of `backend/app/discovery/egp.py`.
