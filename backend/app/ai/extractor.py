@@ -10,6 +10,8 @@ conditions come from sample_conditions.json, so the demo runs offline.
 """
 
 import json
+import time
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from decimal import Decimal
 from pathlib import Path
@@ -27,6 +29,11 @@ SAMPLE_CONDITIONS_PATH = Path(__file__).with_name("sample_conditions.json")
 
 # Roughly 3k tokens of tender text per request.
 MAX_SECTION_CHARS = 12_000
+# Sections sent to Gemini at the same time. Kept small so a free API key
+# stays inside its requests-per-minute limit.
+MAX_PARALLEL_SECTIONS = 4
+# Seconds to wait before trying a failed request again (then give up).
+REQUEST_RETRY_WAITS = (3, 8)
 
 # The matcher decides turnover, liquid_assets, similar_contracts and
 # experience (in years) with arithmetic, so those four must be kept apart
@@ -65,6 +72,15 @@ document a bidder must submit. For each condition give:
 - clause: the clause or section number if one is shown (e.g. "4.1(b)"), else null.
 - numeric_value and unit: the threshold when the condition has one
   (e.g. 50 and "lakh", 5 and "years"), else null for both.
+
+Only conditions for taking part in the tender and qualifying for the
+award count: eligibility, qualification, and what must be submitted with
+the tender. Leave out:
+- duties after the contract is awarded or signed: performance security,
+  signing the contract, insurance, site rules, notices to the project
+  manager, payments, defects, variations;
+- instructions to the procuring entity or about how tenders are opened;
+- statements that something is not required.
 
 Only use what is written in the section. Do not invent conditions. If the
 section has none, return an empty list.
@@ -182,12 +198,25 @@ def _generate_json(section_text: str) -> str:
         raise ExtractionError(str(exc)) from exc
 
 
+def _generate_with_retry(section_text: str) -> str:
+    """_generate_json, tried again after a short wait when the request
+    itself fails (a busy or rate-limited moment at Gemini)."""
+    for wait in (*REQUEST_RETRY_WAITS, None):
+        try:
+            return _generate_json(section_text)
+        except ExtractionError:
+            if wait is None:
+                raise
+            time.sleep(wait)
+    raise AssertionError("unreachable")
+
+
 def _extract_section(section: Section) -> list[ExtractedCondition]:
     # One retry: an occasional malformed reply shouldn't fail the whole tender.
     last_error: Exception | None = None
     for _ in range(2):
         try:
-            reply = ExtractionReply.model_validate_json(_generate_json(section.text))
+            reply = ExtractionReply.model_validate_json(_generate_with_retry(section.text))
         except ValidationError as exc:
             last_error = exc
             continue
@@ -206,7 +235,15 @@ def extract_from_pages(pages: list[PageText]) -> list[ExtractedCondition]:
     sections = split_into_sections(pages)
     if not sections:
         raise NoTextError("The PDF has no extractable text (it may be scanned)")
-    return [c for section in sections for c in _extract_section(section)]
+    # Several sections at once: a 55-page tender takes about 40 seconds
+    # instead of nearly three minutes. Results keep the document order.
+    workers = max(1, min(MAX_PARALLEL_SECTIONS, len(sections)))
+    if workers == 1:
+        per_section = [_extract_section(section) for section in sections]
+    else:
+        with ThreadPoolExecutor(max_workers=workers) as pool:
+            per_section = list(pool.map(_extract_section, sections))
+    return [c for conditions in per_section for c in conditions]
 
 
 def extract_conditions(db: Session, tender: Tender) -> list[Condition]:

@@ -1,4 +1,5 @@
 import json
+import time
 from decimal import Decimal
 
 import pymupdf
@@ -9,6 +10,7 @@ from app.ai import extractor
 from app.ai.extractor import (
     ExtractionError,
     extract_conditions,
+    extract_from_pages,
     load_sample_conditions,
     split_into_sections,
 )
@@ -56,6 +58,10 @@ def tender(db_session, tmp_path, monkeypatch):
 def gemini(monkeypatch):
     """Turn on Gemini mode with a fake model; returns the list of prompts sent."""
     monkeypatch.setattr(settings, "gemini_api_key", "test-key")
+    # One section at a time, so the queued replies come back in order, and
+    # no waiting between retries.
+    monkeypatch.setattr(extractor, "MAX_PARALLEL_SECTIONS", 1)
+    monkeypatch.setattr(extractor, "REQUEST_RETRY_WAITS", (0, 0))
     calls = []
     replies = []
 
@@ -168,6 +174,51 @@ def test_rerun_replaces_previous_conditions(db_session, tender, gemini):
     extract_conditions(db_session, tender)
 
     assert [c.text for c in db_session.scalars(select(Condition)).all()] == ["New"]
+
+
+def test_sections_sent_in_parallel_keep_document_order(monkeypatch):
+    monkeypatch.setattr(settings, "gemini_api_key", "test-key")
+    monkeypatch.setattr(extractor, "MAX_PARALLEL_SECTIONS", 4)
+    monkeypatch.setattr(extractor, "MAX_SECTION_CHARS", 5)
+
+    def by_page(section_text):
+        # Later pages answer faster, so finishing order differs from page order.
+        page = int(section_text.split("]")[0].removeprefix("[Page "))
+        time.sleep(0.02 * (6 - page))
+        return reply(condition(page=page, text=f"Condition on page {page}"))
+
+    monkeypatch.setattr(extractor, "_generate_json", by_page)
+    pages = [PageText(n, f"page {n} text") for n in range(1, 6)]
+
+    found = extract_from_pages(pages)
+
+    assert [c.page for c in found] == [1, 2, 3, 4, 5]
+
+
+def test_failed_request_is_tried_again(db_session, tender, gemini, monkeypatch):
+    attempts = []
+
+    def flaky(section_text):
+        attempts.append(section_text)
+        if len(attempts) < 3:
+            raise ExtractionError("Gemini request failed: 429 Too Many Requests")
+        return reply(condition())
+
+    monkeypatch.setattr(extractor, "_generate_json", flaky)
+
+    assert len(extract_conditions(db_session, tender)) == 1
+    assert len(attempts) == 3
+
+
+def test_request_failing_every_time_saves_nothing(db_session, tender, gemini, monkeypatch):
+    def down(section_text):
+        raise ExtractionError("Gemini request failed: 503")
+
+    monkeypatch.setattr(extractor, "_generate_json", down)
+
+    with pytest.raises(ExtractionError, match="503"):
+        extract_conditions(db_session, tender)
+    assert db_session.scalars(select(Condition)).all() == []
 
 
 def test_pdf_without_text_raises(db_session, tender, gemini, tmp_path):
