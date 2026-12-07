@@ -29,6 +29,22 @@ alembic upgrade head
 uvicorn app.main:app --reload
 ```
 
+## Run the frontend
+
+Docker only runs the API and the database; the frontend runs on your machine. It needs
+Node.js 20 or newer and the API running on http://localhost:8000.
+
+```
+cd frontend
+npm install
+cp .env.example .env
+npm run dev
+```
+
+Then open http://localhost:5173 and register a firm. See
+[frontend/README.md](frontend/README.md) for more, including a mock mode that works
+without the backend.
+
 ## Run the tests
 
 Neither needs Docker or PostgreSQL: the backend tests use a temporary SQLite database,
@@ -203,3 +219,39 @@ reminder is logged in `reminder_logs`, so none is sent twice. The API checks eve
 | `POST /api/notifications/test` | — | `200` sends the reminder email now |
 
 Without `SMTP_HOST` in `.env`, emails are saved to `backend/outbox/` as `.eml` files.
+
+## Mobile app
+
+The frontend is an installable app (PWA): `public/manifest.webmanifest`, icons in
+`public/icons/`, and a service worker (`public/sw.js`) that lets it open offline. On a
+phone it shows a tab bar at the bottom. Install it from Chrome or Edge ("Install app"
+in the top bar or the browser menu) or, on an iPhone, Safari's Share → Add to Home
+Screen. The service worker runs in the built app (`npm run build`, then serve `dist/`)
+on `https://` or `localhost`; a phone needs the site served over HTTPS.
+
+## Android app
+
+`frontend/android/` is a Capacitor project that wraps the built web app in a real
+Android app (`com.tendersathi.app`). It talks to the same backend.
+
+```
+cd frontend
+npm run android:build    # builds dist/, syncs it, runs Gradle -> android-build/TenderSathi-debug.apk
+npm run android:open     # open the project in Android Studio (run on an emulator or phone)
+```
+
+Needs the Android SDK and JDK 21 (Android Studio installs both); the build script finds
+them, or set `ANDROID_HOME` and `JAVA_HOME`.
+
+Using it on a phone:
+
+1. Start the backend so other devices can reach it:
+   `uvicorn app.main:app --host 0.0.0.0 --port 8000` (allow it through the firewall).
+2. Install the APK on the phone (copy it over, or `adb install`), on the same Wi-Fi.
+3. On the sign-in screen tap **Change** next to *Server* and enter the computer's
+   address, e.g. `192.168.0.105:8000`. The emulator's default, `10.0.2.2:8000`, needs no change.
+
+`CORS_ORIGINS` must include `http://localhost`, the origin the app runs on. In the app,
+links to other sites open in the browser, the back button goes back, CSV reports open
+Android's share sheet, and Google / Apple sign-in are hidden (they don't allow sign-in
+inside an app's web view); use email and password.
