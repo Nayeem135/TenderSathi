@@ -22,6 +22,7 @@ import FitBadge from "../components/FitBadge";
 import Message from "../components/Message";
 import NoteEditor from "../components/NoteEditor";
 import PageHeader from "../components/PageHeader";
+import ReminderSettings from "../components/ReminderSettings";
 import { SkeletonRows } from "../components/Skeleton";
 import {
   deadlineText,
@@ -176,6 +177,8 @@ export default function SavedPage() {
 
       <div className="space-y-4">
         <Message kind="error">{error}</Message>
+
+        <ReminderSettings />
 
         {!isLoading && <UpcomingDeadlines items={items} />}
 

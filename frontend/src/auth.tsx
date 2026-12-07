@@ -12,6 +12,8 @@ import * as api from "./api";
 type AuthContextValue = {
   token: string | null;
   login: (email: string, password: string) => Promise<void>;
+  // For Google / Apple sign-in, where the token comes from api.socialSignIn.
+  acceptToken: (token: string) => void;
   logout: () => void;
 };
 
@@ -29,12 +31,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setToken(result.access_token); // tell React, so the screen updates
   }
 
+  function acceptToken(newToken: string) {
+    api.setToken(newToken);
+    setToken(newToken);
+  }
+
   function logout() {
     api.clearToken();
     setToken(null);
   }
 
-  return <AuthContext.Provider value={{ token, login, logout }}>{children}</AuthContext.Provider>;
+  return <AuthContext.Provider value={{ token, login, acceptToken, logout }}>{children}</AuthContext.Provider>;
 }
 
 // useAuth() is how a component reads the context:

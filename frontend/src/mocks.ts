@@ -363,6 +363,15 @@ function route(
     return ok({ access_token: `mock-token-${user.id}`, token_type: "bearer" });
   }
 
+  if (method === "GET" && path === "/api/public/summary") {
+    return ok({ open_notices: 0, live_egp_notices: 0, districts: 0, latest: [] });
+  }
+
+  // No Google or Apple in the pretend backend: the buttons say they are not set up.
+  if (method === "GET" && path === "/api/auth/providers") {
+    return ok({ google_client_id: null, apple_client_id: null, apple_redirect_uri: null });
+  }
+
   // ---- everything else needs a logged-in user with a firm
 
   const user = userFromToken(db, token);
@@ -371,6 +380,24 @@ function route(
 
   if (method === "GET" && path === "/api/auth/me") {
     return ok(withoutPassword(user));
+  }
+
+  // ---- deadline reminders (kept in localStorage like the rest)
+
+  if (path === "/api/notifications/settings") {
+    const key = `tendersathi_mock_reminders_${user.id}`;
+    if (method === "PUT") localStorage.setItem(key, String(Boolean(json.email_reminders)));
+    return ok({
+      email: user.email,
+      email_reminders: localStorage.getItem(key) !== "false",
+      reminder_days: [1, 3, 7],
+      delivery: "outbox",
+      server_enabled: true,
+    });
+  }
+
+  if (method === "POST" && path === "/api/notifications/test") {
+    return ok({ delivery: "outbox", detail: "Demo data: no email is sent.", tenders: 0 });
   }
 
   // ---- company profile
