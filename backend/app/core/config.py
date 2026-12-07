@@ -34,6 +34,16 @@ class Settings(BaseSettings):
     gemini_api_key: str = ""
     gemini_model: str = "gemini-3.5-flash-lite"
 
+    # ---- live notices from e-GP (app/discovery/egp.py) ----
+    # Hours between automatic e-GP imports while the API runs. 0 = off; run
+    # `python -m app.scripts.import_notices --egp` by hand instead.
+    egp_sync_hours: float = Field(default=0, ge=0)
+    # Pages of the public "All tenders" list read per import, and rows per page.
+    egp_max_pages: int = Field(default=4, gt=0, le=50)
+    egp_page_size: int = Field(default=50, gt=0, le=100)
+    # Seconds to wait between two requests to e-GP, to keep the load light.
+    egp_request_delay: float = Field(default=2.0, ge=0)
+
     @property
     def cors_origin_list(self) -> list[str]:
         return [o.strip() for o in self.cors_origins.split(",") if o.strip()]
