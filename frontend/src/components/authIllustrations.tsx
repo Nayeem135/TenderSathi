@@ -1,5 +1,5 @@
-// Illustrations for the sign-in slideshow: public works and the tender
-// paperwork behind them. Drawn here as SVG, so they are original, load
+// Illustrations for the website (LandingPage): public works, the tender
+// paperwork behind them, and the goods and services tenders buy. Drawn here as SVG, so they are original, load
 // instantly, work offline and stay sharp at any size.
 //
 // Every scene is drawn on a 600 x 400 canvas. The slideshow shows it whole
@@ -437,6 +437,620 @@ export function OnlineBidScene() {
       {/* clock */}
       <circle cx="95" cy="150" r="38" fill="#f8fafc" stroke="#fbbf24" strokeWidth="6" />
       <path d="M95 150 V126 M95 150 L113 160" stroke="#0f172a" strokeWidth="4" strokeLinecap="round" />
+    </Scene>
+  );
+}
+
+// Power lines on lattice towers at dusk, with a row of solar panels.
+export function PowerScene() {
+  const tower = (x: number, scale: number) => {
+    const h = 210 * scale;
+    const w = 46 * scale;
+    const base = 300;
+    const top = base - h;
+    return (
+      <g key={x} stroke="#cbd5e1" strokeWidth={2.2 * scale} fill="none" strokeLinejoin="round">
+        <path d={`M${x - w / 2} ${base} L${x - w / 7} ${top} L${x + w / 7} ${top} L${x + w / 2} ${base}`} />
+        {[0.25, 0.45, 0.62, 0.78].map((t) => {
+          const y = base - h * t;
+          const half = (w / 2) * (1 - t) + (w / 7) * t;
+          return <path key={t} d={`M${x - half} ${y} H${x + half}`} />;
+        })}
+        <path d={`M${x - w / 2} ${base} L${x + w / 4} ${base - h * 0.45} M${x + w / 2} ${base} L${x - w / 4} ${base - h * 0.45}`} />
+        {/* cross-arms */}
+        <path d={`M${x - w * 1.1} ${top + 18 * scale} H${x + w * 1.1} M${x - w * 0.8} ${top + 48 * scale} H${x + w * 0.8}`} strokeWidth={3 * scale} />
+      </g>
+    );
+  };
+  return (
+    <Scene id="power" top="#0c1a45" bottom="#4a6fd0" ground="#1e3a2a">
+      <circle cx="300" cy="230" r="120" fill="url(#power-sun)" />
+      <circle cx="300" cy="235" r="38" fill="#fcd34d" opacity="0.85" />
+      <path d="M0 270 Q150 245 300 262 T600 255 V400 H0Z" fill="#1c3352" />
+      <rect y="296" width="600" height="104" fill="#1e3a2a" />
+      {tower(110, 1)}
+      {tower(330, 0.7)}
+      {tower(500, 0.5)}
+      {/* the lines, sagging between towers */}
+      {[0, 1].map((row) => {
+        const y1 = 90 + 18 + row * 30;
+        const y2 = 300 - 147 + 12.6 + row * 21;
+        const y3 = 300 - 105 + 9 + row * 15;
+        return (
+          <g key={row} stroke="#e2e8f0" strokeOpacity="0.75" strokeWidth="1.4" fill="none">
+            <path d={`M${110 - 50} ${y1} Q220 ${y1 + 40} ${330 - 35} ${y2}`} />
+            <path d={`M${110 + 50} ${y1} Q240 ${y1 + 44} ${330 + 35} ${y2}`} />
+            <path d={`M${330 - 35} ${y2} Q420 ${y2 + 26} ${500 - 25} ${y3}`} />
+            <path d={`M${330 + 35} ${y2} Q430 ${y2 + 28} ${500 + 25} ${y3}`} />
+            <path d={`M${500 + 25} ${y3} Q560 ${y3 + 14} 600 ${y3 + 6}`} />
+          </g>
+        );
+      })}
+      {/* solar panels */}
+      {[0, 1, 2, 3].map((i) => (
+        <g key={i} transform={`translate(${200 + i * 82} 318)`}>
+          <path d="M0 40 L14 0 H76 L66 40Z" fill="#1d4ed8" stroke="#93c5fd" strokeWidth="1.5" />
+          <path d="M7 20 H72 M23 0 L17 40 M38 0 L35 40 M53 0 L51 40" stroke="#93c5fd" strokeOpacity="0.6" strokeWidth="1" />
+          <rect x="34" y="40" width="4" height="14" fill="#64748b" />
+        </g>
+      ))}
+    </Scene>
+  );
+}
+
+// A folded map with tender locations pinned, and a search bar above it.
+export function MapScene() {
+  const pins: [number, number, string, boolean][] = [
+    [235, 175, "#f59e0b", false],
+    [330, 245, "#2563eb", true],
+    [420, 160, "#16a34a", false],
+    [200, 270, "#dc2626", false],
+  ];
+  return (
+    <Scene id="map" top="#122159" bottom="#3a63cb" ground="#0f1d4a">
+      <rect y="330" width="600" height="70" fill="#0f1d4a" />
+      <ellipse cx="300" cy="338" rx="220" ry="14" fill="#000" opacity="0.22" />
+      {/* the map, in three folded panels */}
+      <path d="M110 110 L230 90 L230 330 L110 345Z" fill="#dbeafe" />
+      <path d="M230 90 L370 112 L370 350 L230 330Z" fill="#eff6ff" />
+      <path d="M370 112 L490 92 L490 332 L370 350Z" fill="#dbeafe" />
+      {/* rivers and roads */}
+      <path d="M120 300 C180 250 230 260 270 210 S360 150 480 170" stroke="#60a5fa" strokeWidth="9" fill="none" opacity="0.8" />
+      <path d="M150 140 C220 180 260 160 300 200 S380 300 470 290" stroke="#fbbf24" strokeWidth="4" fill="none" strokeDasharray="10 7" />
+      <path d="M240 330 C260 260 320 230 360 120" stroke="#94a3b8" strokeWidth="3.5" fill="none" />
+      {/* fields */}
+      <rect x="400" y="230" width="60" height="40" rx="4" fill="#bbf7d0" opacity="0.8" />
+      <rect x="140" y="170" width="50" height="34" rx="4" fill="#bbf7d0" opacity="0.8" />
+      {/* pins */}
+      {pins.map(([x, y, color, big]) => {
+        const s = big ? 1.5 : 1;
+        return (
+          <g key={`${x}-${y}`} transform={`translate(${x} ${y}) scale(${s})`}>
+            <ellipse cx="0" cy="2" rx="9" ry="3" fill="#000" opacity="0.2" />
+            <path d="M0 0 C-14 -16 -14 -36 0 -36 C14 -36 14 -16 0 0Z" fill={color} />
+            <circle cx="0" cy="-24" r="5.5" fill="#fff" />
+          </g>
+        );
+      })}
+      {/* the best match: a fit score bubble */}
+      <g transform="translate(352 170)">
+        <rect width="92" height="34" rx="17" fill="#ffffff" />
+        <circle cx="17" cy="17" r="10" fill="#dcfce7" />
+        <path d="M12 17 l4 4 l7 -8" stroke="#16a34a" strokeWidth="2.5" fill="none" strokeLinecap="round" />
+        <text x="58" y="23" textAnchor="middle" fontSize="15" fontWeight="700" fill="#1e3a8a" fontFamily="sans-serif">
+          92%
+        </text>
+      </g>
+      {/* search bar */}
+      <g transform="translate(150 40)">
+        <rect width="300" height="40" rx="20" fill="#ffffff" />
+        <circle cx="26" cy="20" r="8" fill="none" stroke="#2563eb" strokeWidth="3" />
+        <path d="M32 26 L38 32" stroke="#2563eb" strokeWidth="3" strokeLinecap="round" />
+        <rect x="50" y="15" width="150" height="10" rx="5" fill="#cbd5e1" />
+        <rect x="236" y="8" width="56" height="24" rx="12" fill="#2563eb" />
+        <rect x="250" y="17" width="28" height="6" rx="3" fill="#fff" />
+      </g>
+    </Scene>
+  );
+}
+
+// A firm's records: its profile card, a rising turnover chart and a
+// licence certificate with a ribbon, on a desk.
+export function OfficeScene() {
+  return (
+    <Scene id="office" top="#13235a" bottom="#3d66cf" ground="#1e293b">
+      <rect y="310" width="600" height="90" fill="#334155" />
+      <rect y="306" width="600" height="8" fill="#475569" />
+      {/* profile card */}
+      <g transform="rotate(-3 200 190)">
+        <rect x="80" y="80" width="230" height="210" rx="12" fill="#ffffff" />
+        <rect x="80" y="80" width="230" height="56" rx="12" fill="#1d4ed8" />
+        <rect x="80" y="120" width="230" height="16" fill="#1d4ed8" />
+        <rect x="100" y="104" width="56" height="56" rx="10" fill="#e0e7ff" stroke="#fff" strokeWidth="4" />
+        {/* a small building on the avatar */}
+        <rect x="116" y="118" width="24" height="32" fill="#1e3a8a" />
+        {[0, 1, 2].map((r) => (
+          <rect key={r} x="121" y={123 + r * 9} width="14" height="4" fill="#93c5fd" />
+        ))}
+        <rect x="170" y="148" width="110" height="10" rx="4" fill="#1e293b" />
+        <rect x="100" y="178" width="70" height="7" rx="3" fill="#94a3b8" />
+        <rect x="190" y="178" width="96" height="7" rx="3" fill="#cbd5e1" />
+        <rect x="100" y="200" width="60" height="7" rx="3" fill="#94a3b8" />
+        <rect x="190" y="200" width="80" height="7" rx="3" fill="#cbd5e1" />
+        <rect x="100" y="222" width="76" height="7" rx="3" fill="#94a3b8" />
+        <rect x="190" y="222" width="90" height="7" rx="3" fill="#cbd5e1" />
+        {/* profile completeness */}
+        <rect x="100" y="250" width="186" height="10" rx="5" fill="#e2e8f0" />
+        <rect x="100" y="250" width="160" height="10" rx="5" fill="#16a34a" />
+      </g>
+      {/* turnover chart */}
+      <g transform="translate(340 70)">
+        <rect width="190" height="140" rx="12" fill="#f8fafc" />
+        {[38, 58, 72, 96].map((h, i) => (
+          <rect key={i} x={24 + i * 40} y={118 - h} width="26" height={h} rx="4" fill={i === 3 ? "#2563eb" : "#93c5fd"} />
+        ))}
+        <path d="M37 76 L77 58 L117 46 L157 20" stroke="#f59e0b" strokeWidth="3.5" fill="none" strokeLinecap="round" />
+        <path d="M148 18 L159 18 L157 30" stroke="#f59e0b" strokeWidth="3.5" fill="none" strokeLinecap="round" strokeLinejoin="round" />
+        <rect x="20" y="122" width="150" height="3" fill="#cbd5e1" />
+      </g>
+      {/* licence certificate with a ribbon seal */}
+      <g transform="rotate(6 440 268)">
+        <rect x="360" y="222" width="170" height="100" rx="6" fill="#fffbeb" stroke="#f59e0b" strokeWidth="3" />
+        <rect x="380" y="240" width="90" height="8" rx="3" fill="#92400e" />
+        <rect x="380" y="258" width="120" height="5" rx="2.5" fill="#d6d3d1" />
+        <rect x="380" y="270" width="100" height="5" rx="2.5" fill="#d6d3d1" />
+        <path d="M486 296 l-8 30 l12 -8 l12 8 l-8 -30z" fill="#dc2626" />
+        <circle cx="490" cy="292" r="16" fill="#f59e0b" />
+        <circle cx="490" cy="292" r="10" fill="none" stroke="#fffbeb" strokeWidth="2" />
+      </g>
+      {/* a coffee mug */}
+      <rect x="40" y="276" width="34" height="34" rx="5" fill="#e2e8f0" />
+      <path d="M74 284 q14 0 14 10 t-14 10" stroke="#e2e8f0" strokeWidth="5" fill="none" />
+    </Scene>
+  );
+}
+
+// A warehouse with goods being delivered: a truck, stacked boxes and a forklift.
+export function WarehouseScene() {
+  return (
+    <Scene id="warehouse" top="#10215a" bottom="#3d6bd2" ground="#1f2937">
+      <circle cx="500" cy="80" r="80" fill="url(#warehouse-sun)" />
+      <rect y="310" width="600" height="90" fill="#1f2937" />
+      <path d="M0 352 H600" stroke="#fbbf24" strokeWidth="4" strokeDasharray="26 22" opacity="0.7" />
+      {/* the warehouse */}
+      <path d="M60 150 L230 96 L400 150 V310 H60Z" fill="#e2e8f0" />
+      <path d="M50 154 L230 92 L410 154" stroke="#1e3a8a" strokeWidth="12" fill="none" strokeLinejoin="round" />
+      {[0, 1].map((i) => (
+        <g key={i}>
+          <rect x={90 + i * 165} y="200" width="110" height="110" fill="#94a3b8" />
+          {[0, 1, 2, 3, 4, 5, 6].map((r) => (
+            <rect key={r} x={90 + i * 165} y={204 + r * 15} width="110" height="3" fill="#64748b" />
+          ))}
+        </g>
+      ))}
+      <rect x="185" y="132" width="90" height="26" rx="4" fill="#1d4ed8" />
+      <rect x="198" y="142" width="64" height="6" rx="3" fill="#fff" />
+      {/* stacked boxes */}
+      {[
+        [418, 270],
+        [458, 270],
+        [438, 232],
+      ].map(([x, y]) => (
+        <g key={`${x}-${y}`}>
+          <rect x={x} y={y} width="38" height="38" rx="2" fill="#d97706" />
+          <rect x={x + 15} y={y} width="8" height="38" fill="#fbbf24" />
+        </g>
+      ))}
+      {/* forklift */}
+      <g transform="translate(500 250)">
+        <rect x="0" y="20" width="50" height="34" rx="4" fill="#f59e0b" />
+        <path d="M8 20 V0 H38 V20" stroke="#1e293b" strokeWidth="4" fill="none" />
+        <rect x="-10" y="-6" width="5" height="62" fill="#475569" />
+        <rect x="-34" y="50" width="28" height="5" fill="#475569" />
+        <circle cx="12" cy="58" r="8" fill="#0f172a" />
+        <circle cx="40" cy="58" r="8" fill="#0f172a" />
+      </g>
+      {/* delivery truck, on the right so a caption at the bottom left
+          does not cover it */}
+      <g transform="translate(428 322) scale(0.75)">
+        <rect x="0" y="0" width="150" height="56" rx="4" fill="#f8fafc" />
+        <rect x="14" y="16" width="70" height="8" rx="4" fill="#1d4ed8" />
+        <rect x="14" y="30" width="46" height="6" rx="3" fill="#93c5fd" />
+        <path d="M150 12 h34 l22 22 v22 h-56z" fill="#2563eb" />
+        <path d="M158 18 h22 l14 16 h-36z" fill="#bfdbfe" />
+        <circle cx="38" cy="60" r="12" fill="#0f172a" />
+        <circle cx="38" cy="60" r="5" fill="#64748b" />
+        <circle cx="176" cy="60" r="12" fill="#0f172a" />
+        <circle cx="176" cy="60" r="5" fill="#64748b" />
+      </g>
+    </Scene>
+  );
+}
+
+// ---- pictures for the app's own pages ------------------------------------
+// Each page banner has its own picture; none of these is used on the website.
+
+// A city at dusk: towers with lit windows behind a flyover (the dashboard).
+export function CityScene() {
+  const far: [number, number, number][] = [
+    [0, 190, 50], [45, 160, 40], [80, 200, 55], [130, 140, 35], [160, 175, 50],
+    [205, 120, 30], [230, 165, 60], [285, 150, 40], [320, 185, 45], [360, 130, 38],
+    [395, 170, 52], [440, 110, 34], [470, 160, 48], [515, 140, 42], [552, 180, 48],
+  ];
+  const near: [number, number, number][] = [
+    [20, 210, 70], [100, 178, 60], [170, 228, 50], [235, 168, 75],
+    [322, 200, 55], [388, 158, 70], [470, 205, 60], [538, 186, 62],
+  ];
+  return (
+    <Scene id="city" top="#0c1a45" bottom="#3b63c9" ground="#0f1a3d">
+      <circle cx="120" cy="95" r="80" fill="url(#city-sun)" />
+      <circle cx="120" cy="95" r="24" fill="#fde68a" opacity="0.9" />
+      {far.map(([x, y, w]) => (
+        <rect key={`f${x}`} x={x} y={y} width={w} height={300 - y} fill="#1c3478" />
+      ))}
+      {near.map(([x, y, w], i) => {
+        const rows = Math.floor((282 - y) / 18);
+        const cols = Math.floor((w - 8) / 14);
+        return (
+          <g key={`n${x}`}>
+            <rect x={x} y={y} width={w} height={300 - y} fill="#25428f" />
+            <rect x={x} y={y} width={w} height="4" fill="#3b5bb5" />
+            {Array.from({ length: rows }, (_, r) =>
+              Array.from({ length: cols }, (_, c) => (
+                <rect
+                  key={`${r}-${c}`}
+                  x={x + 8 + c * 14}
+                  y={y + 12 + r * 18}
+                  width="6"
+                  height="8"
+                  fill={(r * 7 + c * 3 + i) % 4 === 0 ? "#fde68a" : "#3d5fb8"}
+                />
+              )),
+            )}
+          </g>
+        );
+      })}
+      {/* the flyover */}
+      <rect y="300" width="600" height="100" fill="#0f1a3d" />
+      {[90, 290, 490].map((x) => (
+        <path key={x} d={`M${x} 318 h22 l-4 62 h-14z`} fill="#94a3b8" />
+      ))}
+      <rect y="296" width="600" height="14" fill="#e2e8f0" />
+      <rect y="310" width="600" height="6" fill="#64748b" />
+      {[[60, "#f59e0b"], [180, "#f87171"], [300, "#60a5fa"], [420, "#fbbf24"], [520, "#e2e8f0"]].map(([x, c]) => (
+        <g key={x as number}>
+          <rect x={x as number} y="283" width="40" height="13" rx="4" fill={c as string} />
+          <rect x={(x as number) + 8} y="286" width="12" height="5" rx="1" fill="#1e293b" opacity="0.5" />
+        </g>
+      ))}
+      {[40, 240, 440].map((x) => (
+        <g key={`l${x}`}>
+          <rect x={x} y="250" width="3" height="46" fill="#cbd5e1" />
+          <rect x={x - 8} y="248" width="14" height="4" rx="2" fill="#cbd5e1" />
+          <circle cx={x - 6} cy="254" r="6" fill="#fde68a" opacity="0.5" />
+        </g>
+      ))}
+      {[340, 360, 380].map((y, i) => (
+        <path key={y} d={`M${40 + i * 60} ${y} h150 M${330 - i * 30} ${y + 8} h170`} stroke="#93c5fd" strokeOpacity="0.15" strokeWidth="3" strokeLinecap="round" />
+      ))}
+    </Scene>
+  );
+}
+
+// A container port: a gantry crane loading a ship (Discover).
+export function PortScene() {
+  const box = ["#ef4444", "#f59e0b", "#10b981", "#3b82f6", "#e2e8f0", "#f97316"];
+  return (
+    <Scene id="port" top="#0e1f52" bottom="#4470d6" ground="#1a3a9c">
+      <circle cx="500" cy="95" r="80" fill="url(#port-sun)" />
+      <circle cx="500" cy="95" r="22" fill="#fde68a" opacity="0.9" />
+      {/* sea */}
+      <rect y="262" width="600" height="138" fill="#1a3a9c" />
+      {[300, 326, 352, 378].map((y, i) => (
+        <path key={y} d={`M${360 + i * 20} ${y} h110 M${20 + i * 30} ${y + 8} h90`} stroke="#93c5fd" strokeOpacity="0.25" strokeWidth="3" strokeLinecap="round" />
+      ))}
+      {/* quay with stacked containers */}
+      <rect x="0" y="246" width="320" height="26" fill="#475569" />
+      <rect x="0" y="246" width="320" height="4" fill="#94a3b8" />
+      {[0, 1, 2].map((level) =>
+        Array.from({ length: 5 - level }, (_, i) => (
+          <g key={`${level}-${i}`}>
+            <rect x={14 + i * 40 + level * 20} y={228 - level * 18} width="36" height="16" fill={box[(i + level * 2) % box.length]} />
+            <path d={`M${20 + i * 40 + level * 20} ${231 - level * 18} v10 M${28 + i * 40 + level * 20} ${231 - level * 18} v10 M${36 + i * 40 + level * 20} ${231 - level * 18} v10`} stroke="#0f172a" strokeOpacity="0.25" strokeWidth="2" />
+          </g>
+        )),
+      )}
+      {/* gantry crane */}
+      <path d="M232 246 L248 110 M296 246 L280 110" stroke="#f59e0b" strokeWidth="9" />
+      <path d="M240 180 h48" stroke="#f59e0b" strokeWidth="6" />
+      <rect x="200" y="100" width="300" height="14" fill="#f59e0b" />
+      <path d="M200 100 L264 62 L300 100" stroke="#f59e0b" strokeWidth="5" fill="none" />
+      <rect x="250" y="76" width="28" height="24" rx="3" fill="#fbbf24" />
+      <rect x="410" y="114" width="26" height="10" fill="#334155" />
+      <line x1="423" y1="124" x2="423" y2="196" stroke="#e2e8f0" strokeWidth="2" />
+      <rect x="403" y="196" width="40" height="16" fill="#3b82f6" />
+      {/* ship */}
+      <path d="M332 254 H590 L570 300 H350Z" fill="#1e293b" />
+      <path d="M342 284 H580 L570 300 H350Z" fill="#b91c1c" />
+      {[0, 1, 2, 3, 4].map((i) => (
+        <g key={i}>
+          <rect x={352 + i * 38} y="236" width="36" height="18" fill={box[(i + 3) % box.length]} />
+          {i < 3 && <rect x={352 + i * 38} y="218" width="36" height="18" fill={box[(i + 1) % box.length]} />}
+        </g>
+      ))}
+      <rect x="548" y="206" width="30" height="48" fill="#e2e8f0" />
+      <rect x="552" y="212" width="22" height="7" fill="#1e3a8a" />
+      <rect x="558" y="190" width="6" height="16" fill="#94a3b8" />
+    </Scene>
+  );
+}
+
+// A passenger train crossing open country (Saved tenders).
+export function RailScene() {
+  return (
+    <Scene id="rail" top="#10235a" bottom="#5582e0" ground="#14532d">
+      <circle cx="140" cy="110" r="85" fill="url(#rail-sun)" />
+      <circle cx="140" cy="110" r="26" fill="#fde68a" opacity="0.9" />
+      <path d="M0 240 Q150 190 300 228 T600 210 V300 H0Z" fill="#1e3a6e" />
+      <path d="M0 270 Q200 240 380 262 T600 255 V310 H0Z" fill="#1f5135" />
+      <rect y="292" width="600" height="108" fill="#14532d" />
+      {/* overhead wire */}
+      {[70, 270, 470].map((x) => (
+        <g key={x}>
+          <rect x={x} y="168" width="5" height="124" fill="#94a3b8" />
+          <rect x={x - 18} y="168" width="40" height="4" fill="#94a3b8" />
+        </g>
+      ))}
+      <path d="M0 178 Q170 192 340 178 T600 180" stroke="#cbd5e1" strokeWidth="1.5" fill="none" />
+      {/* track */}
+      <rect y="292" width="600" height="10" fill="#57534e" />
+      {Array.from({ length: 31 }, (_, i) => (
+        <rect key={i} x={i * 20} y="300" width="10" height="5" fill="#292524" />
+      ))}
+      <rect y="289" width="600" height="3" fill="#cbd5e1" />
+      {/* train: locomotive and three carriages */}
+      <g>
+        <path d="M470 232 H540 Q568 232 576 262 L580 284 H470Z" fill="#e2e8f0" />
+        <path d="M540 240 Q558 242 566 262 H540Z" fill="#93c5fd" />
+        <rect x="470" y="262" width="110" height="8" fill="#1d4ed8" />
+        {[90, 220, 350].map((x) => (
+          <g key={x}>
+            <rect x={x} y="232" width="122" height="52" rx="5" fill="#e2e8f0" />
+            <rect x={x} y="262" width="122" height="8" fill="#1d4ed8" />
+            {[0, 1, 2, 3, 4].map((w) => (
+              <rect key={w} x={x + 8 + w * 23} y="240" width="16" height="14" rx="2" fill="#93c5fd" />
+            ))}
+          </g>
+        ))}
+        {[110, 190, 240, 320, 370, 450, 495, 555].map((x) => (
+          <circle key={x} cx={x} cy="287" r="7" fill="#0f172a" />
+        ))}
+      </g>
+      {/* signal */}
+      <rect x="34" y="226" width="6" height="66" fill="#475569" />
+      <rect x="26" y="206" width="22" height="34" rx="5" fill="#1e293b" />
+      <circle cx="37" cy="215" r="5" fill="#334155" />
+      <circle cx="37" cy="230" r="5" fill="#22c55e" />
+      {[320, 340, 360, 380].map((y, i) => (
+        <path key={y} d={`M${30 + i * 45} ${y} h80 M${340 - i * 25} ${y + 10} h120`} stroke="#4ade80" strokeOpacity="0.18" strokeWidth="3" strokeLinecap="round" />
+      ))}
+    </Scene>
+  );
+}
+
+// A building plan on the desk, with a ruler, pencil and hard hat (Tenders).
+export function BlueprintScene() {
+  return (
+    <Scene id="plan" top="#14275f" bottom="#2f55bd" ground="#0f1d4a">
+      {/* rolled plans */}
+      {[0, 1, 2].map((i) => (
+        <g key={i} transform={`translate(${36 + i * 30} ${96 + i * 8}) rotate(-12)`}>
+          <rect width="26" height="190" rx="13" fill={i === 1 ? "#bfdbfe" : "#dbeafe"} />
+          <ellipse cx="13" cy="6" rx="13" ry="6" fill="#93c5fd" />
+          <ellipse cx="13" cy="6" rx="5" ry="2.5" fill="#1e3a8a" />
+        </g>
+      ))}
+      {/* the plan sheet */}
+      <g transform="translate(160 60) rotate(-5)">
+        <rect width="330" height="250" rx="4" fill="#1e40af" />
+        <rect width="330" height="250" rx="4" fill="none" stroke="#bfdbfe" strokeOpacity="0.5" strokeWidth="2" />
+        {Array.from({ length: 12 }, (_, i) => (
+          <line key={`v${i}`} x1={i * 27.5} y1="0" x2={i * 27.5} y2="250" stroke="#93c5fd" strokeOpacity="0.15" />
+        ))}
+        {Array.from({ length: 9 }, (_, i) => (
+          <line key={`h${i}`} x1="0" y1={i * 27.5} x2="330" y2={i * 27.5} stroke="#93c5fd" strokeOpacity="0.15" />
+        ))}
+        <g stroke="#f8fafc" strokeWidth="4" fill="none" strokeLinecap="square">
+          <rect x="30" y="30" width="270" height="180" />
+          <path d="M150 30 V110 M150 140 V210 M30 120 H110 M140 120 H300 M220 120 V210" />
+        </g>
+        <g stroke="#f8fafc" strokeWidth="1.5" fill="none" opacity="0.8">
+          <path d="M110 120 A30 30 0 0 1 140 90" />
+          <path d="M150 110 A30 30 0 0 0 180 140" />
+          <path d="M30 238 H300 M30 232 V244 M300 232 V244" />
+        </g>
+        <rect x="236" y="218" width="64" height="20" fill="#f8fafc" opacity="0.9" />
+        <rect x="242" y="224" width="40" height="4" fill="#1e40af" />
+        <rect x="242" y="231" width="26" height="3" fill="#1e40af" opacity="0.6" />
+      </g>
+      {/* ruler and pencil */}
+      <g transform="translate(150 330) rotate(-8)">
+        <rect width="240" height="24" rx="2" fill="#fbbf24" />
+        {Array.from({ length: 24 }, (_, i) => (
+          <rect key={i} x={8 + i * 9.5} y="0" width="1.5" height={i % 5 === 0 ? 12 : 7} fill="#78350f" />
+        ))}
+      </g>
+      <g transform="translate(410 300) rotate(-38)">
+        <rect width="130" height="12" fill="#f97316" />
+        <rect x="130" width="16" height="12" fill="#e2e8f0" />
+        <path d="M-18 6 L0 0 V12Z" fill="#fcd9b6" />
+        <path d="M-18 6 L-11 3.6 V8.4Z" fill="#1e293b" />
+      </g>
+      {/* hard hat */}
+      <g transform="translate(470 250)">
+        <path d="M0 60 Q0 0 55 0 Q110 0 110 60Z" fill="#facc15" />
+        <rect x="-12" y="56" width="134" height="12" rx="6" fill="#eab308" />
+        <rect x="48" y="2" width="14" height="56" rx="6" fill="#fde047" />
+      </g>
+    </Scene>
+  );
+}
+
+// A contractor's yard: excavator, dump truck and site office (Company profile).
+export function EquipmentScene() {
+  return (
+    <Scene id="plant" top="#0f2254" bottom="#4b77da" ground="#1e293b">
+      <circle cx="470" cy="85" r="80" fill="url(#plant-sun)" />
+      <circle cx="470" cy="85" r="22" fill="#fde68a" opacity="0.9" />
+      <path d="M0 250 Q140 200 290 236 T600 220 V300 H0Z" fill="#1c3474" />
+      <rect y="292" width="600" height="108" fill="#1e293b" />
+      <path d="M0 292 H600" stroke="#334155" strokeWidth="4" />
+      {/* site office */}
+      <rect x="24" y="214" width="130" height="78" fill="#1d4ed8" />
+      {[0, 1, 2, 3, 4, 5, 6, 7].map((i) => (
+        <rect key={i} x={30 + i * 16} y="220" width="3" height="66" fill="#1e40af" />
+      ))}
+      <rect x="44" y="234" width="38" height="24" fill="#bfdbfe" />
+      <rect x="100" y="240" width="30" height="52" fill="#0f172a" opacity="0.5" />
+      <rect x="160" y="160" width="4" height="132" fill="#cbd5e1" />
+      <path d="M164 162 h44 l-10 12 l10 12 h-44z" fill="#22c55e" />
+      {/* dirt heap */}
+      <path d="M380 292 Q440 214 520 292Z" fill="#92400e" />
+      <path d="M410 292 Q450 240 500 292Z" fill="#b45309" opacity="0.7" />
+      {/* excavator */}
+      <g transform="translate(200 196)">
+        <rect x="0" y="78" width="140" height="22" rx="11" fill="#1e293b" stroke="#475569" strokeWidth="4" />
+        {[16, 46, 76, 106, 126].map((x) => (
+          <circle key={x} cx={x} cy="89" r="6" fill="#475569" />
+        ))}
+        <rect x="14" y="58" width="112" height="22" rx="3" fill="#d97706" />
+        <rect x="18" y="20" width="58" height="42" rx="4" fill="#f59e0b" />
+        <rect x="26" y="27" width="30" height="22" rx="2" fill="#bfdbfe" />
+        <rect x="80" y="40" width="44" height="20" rx="3" fill="#f59e0b" />
+        <path d="M110 46 L170 -10 L222 40" stroke="#f59e0b" strokeWidth="14" strokeLinecap="round" strokeLinejoin="round" fill="none" />
+        <path d="M206 34 L240 44 L232 76 L200 64Z" fill="#78350f" />
+      </g>
+      {/* dump truck, waiting by the heap to be loaded */}
+      <g transform="translate(446 238) scale(0.62)">
+        <rect x="70" y="6" width="150" height="44" rx="4" fill="#facc15" />
+        <path d="M70 6 h150 l14 -14 h-150z" fill="#eab308" />
+        <rect x="0" y="16" width="64" height="40" rx="5" fill="#f59e0b" />
+        <rect x="10" y="22" width="34" height="18" rx="2" fill="#bfdbfe" />
+        <rect x="0" y="50" width="230" height="10" fill="#334155" />
+        {[30, 140, 190].map((x) => (
+          <g key={x}>
+            <circle cx={x} cy="66" r="16" fill="#0f172a" />
+            <circle cx={x} cy="66" r="6" fill="#64748b" />
+          </g>
+        ))}
+      </g>
+    </Scene>
+  );
+}
+
+// A country boat on a river among paddy fields at sunset (About).
+export function RiverScene() {
+  const palm = (x: number, y: number, s: number) => (
+    <g key={`${x}-${y}`} transform={`translate(${x} ${y}) scale(${s})`}>
+      <path d="M0 0 Q6 -50 -4 -100" stroke="#3f2a14" strokeWidth="7" fill="none" strokeLinecap="round" />
+      {[-150, -110, -60, -20, 20].map((a) => (
+        <path
+          key={a}
+          d="M-4 -100 q30 -14 58 6 q-30 -4 -58 -6z"
+          transform={`rotate(${a + 90} -4 -100)`}
+          fill="#14532d"
+        />
+      ))}
+    </g>
+  );
+  return (
+    <Scene id="river" top="#13245c" bottom="#f59e0b" ground="#166534">
+      <circle cx="320" cy="225" r="120" fill="url(#river-sun)" />
+      <circle cx="320" cy="225" r="42" fill="#fde68a" />
+      {/* far tree line */}
+      <path d="M0 232 Q30 214 60 230 Q90 210 130 228 Q170 212 210 230 L600 230 Q570 212 540 228 Q505 208 470 228 Q440 216 410 230Z" fill="#1f3b2c" />
+      {/* river with the sun's reflection */}
+      <rect y="232" width="600" height="96" fill="#2f4f9e" />
+      {[244, 258, 274, 292, 312].map((y, i) => (
+        <rect key={y} x={300 - (40 - i * 6)} y={y} width={2 * (40 - i * 6) + 40} height="3" rx="1.5" fill="#fde68a" opacity={0.7 - i * 0.1} />
+      ))}
+      {[250, 280, 306].map((y, i) => (
+        <path key={y} d={`M${30 + i * 40} ${y} h80 M${470 - i * 30} ${y + 6} h90`} stroke="#bfdbfe" strokeOpacity="0.25" strokeWidth="2.5" strokeLinecap="round" />
+      ))}
+      {/* the boat */}
+      <g transform="translate(130 262)">
+        <path d="M0 18 Q90 46 180 18 Q170 30 150 34 H30 Q10 30 0 18Z" fill="#78350f" />
+        <path d="M30 18 Q90 6 150 18 Q90 26 30 18Z" fill="#92400e" />
+        <rect x="88" y="-74" width="4" height="92" fill="#3f2a14" />
+        <path d="M92 -70 L146 -60 L136 10 L92 12Z" fill="#fef3c7" />
+        <path d="M92 -28 L141 -22" stroke="#d97706" strokeWidth="2" />
+        <path d="M150 18 l18 -18" stroke="#3f2a14" strokeWidth="3" />
+      </g>
+      {/* paddy field in front */}
+      <rect y="328" width="600" height="72" fill="#166534" />
+      {Array.from({ length: 30 }, (_, i) => (
+        <path key={i} d={`M${i * 21 + 4} 400 l4 -${22 + (i % 3) * 6} M${i * 21 + 10} 400 l-2 -${18 + (i % 4) * 5}`} stroke="#4ade80" strokeWidth="2" opacity="0.7" />
+      ))}
+      <path d="M0 330 H600" stroke="#86efac" strokeOpacity="0.4" strokeWidth="2" />
+      {palm(510, 330, 1)}
+      {palm(560, 332, 0.8)}
+      {palm(40, 232, 0.55)}
+    </Scene>
+  );
+}
+
+// A checklist on a clipboard under a magnifying glass (Eligibility report).
+export function ChecklistScene() {
+  const rows = [
+    { mark: "met", width: 120 },
+    { mark: "met", width: 100 },
+    { mark: "not", width: 130 },
+    { mark: "check", width: 90 },
+    { mark: "met", width: 110 },
+  ] as const;
+  const colours = { met: "#16a34a", not: "#dc2626", check: "#d97706" };
+  return (
+    <Scene id="check" top="#122159" bottom="#3a63cb" ground="#0f1d4a">
+      {/* result ring */}
+      <g transform="translate(52 120)">
+        <rect width="120" height="150" rx="12" fill="#f8fafc" />
+        <g transform="translate(60 62) rotate(-90)">
+          <circle r="34" fill="none" stroke="#e2e8f0" strokeWidth="12" />
+          <circle r="34" fill="none" stroke="#16a34a" strokeWidth="12" strokeDasharray="128 214" />
+          <circle r="34" fill="none" stroke="#dc2626" strokeWidth="12" strokeDasharray="42 214" strokeDashoffset="-128" />
+          <circle r="34" fill="none" stroke="#d97706" strokeWidth="12" strokeDasharray="44 214" strokeDashoffset="-170" />
+        </g>
+        <rect x="22" y="114" width="76" height="6" rx="3" fill="#cbd5e1" />
+        <rect x="34" y="128" width="52" height="5" rx="2.5" fill="#e2e8f0" />
+      </g>
+      {/* clipboard */}
+      <g transform="translate(214 40) rotate(3)">
+        <rect width="230" height="320" rx="14" fill="#b45309" />
+        <rect x="14" y="30" width="202" height="278" rx="4" fill="#f8fafc" />
+        <rect x="75" y="-10" width="80" height="36" rx="8" fill="#94a3b8" />
+        <rect x="95" y="-2" width="40" height="10" rx="5" fill="#475569" />
+        <rect x="34" y="50" width="110" height="9" rx="4.5" fill="#1e3a8a" />
+        {rows.map((row, i) => {
+          const y = 82 + i * 44;
+          return (
+            <g key={i}>
+              <circle cx="46" cy={y + 8} r="11" fill={colours[row.mark]} />
+              {row.mark === "met" && <path d={`M40 ${y + 8} l4 5 l8 -9`} stroke="#fff" strokeWidth="3" fill="none" strokeLinecap="round" strokeLinejoin="round" />}
+              {row.mark === "not" && <path d={`M41 ${y + 3} l10 10 M51 ${y + 3} l-10 10`} stroke="#fff" strokeWidth="3" strokeLinecap="round" />}
+              {row.mark === "check" && <path d={`M46 ${y + 2} v8 M46 ${y + 14} v0.5`} stroke="#fff" strokeWidth="3" strokeLinecap="round" />}
+              <rect x="66" y={y + 1} width={row.width} height="7" rx="3.5" fill="#94a3b8" />
+              <rect x="66" y={y + 13} width={row.width * 0.6} height="5" rx="2.5" fill="#cbd5e1" />
+            </g>
+          );
+        })}
+      </g>
+      {/* magnifying glass */}
+      <g transform="translate(440 270)">
+        <line x1="34" y1="34" x2="92" y2="92" stroke="#334155" strokeWidth="16" strokeLinecap="round" />
+        <circle r="50" fill="#bfdbfe" opacity="0.3" />
+        <circle r="50" fill="none" stroke="#e2e8f0" strokeWidth="10" />
+        <path d="M-26 -22 Q-14 -36 4 -38" stroke="#fff" strokeOpacity="0.7" strokeWidth="5" fill="none" strokeLinecap="round" />
+      </g>
     </Scene>
   );
 }

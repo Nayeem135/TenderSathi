@@ -12,6 +12,7 @@ import Button from "../components/Button";
 import Field from "../components/Field";
 import Message from "../components/Message";
 import PasswordField from "../components/PasswordField";
+import ServerAddress from "../components/ServerAddress";
 import SocialSignIn from "../components/SocialSignIn";
 
 export default function LoginPage() {
@@ -33,7 +34,7 @@ export default function LoginPage() {
 
   // Where to go after logging in: the page the user first asked for, if
   // ProtectedRoute sent them here, otherwise the home page.
-  const destination: string = location.state?.from ?? "/";
+  const destination: string = location.state?.from ?? "/dashboard";
 
   // Someone who is already logged in has no use for this page.
   if (token) {
@@ -68,6 +69,9 @@ export default function LoginPage() {
     >
       {/* noValidate turns off the browser's own pop-up messages, so only
           our messages under the fields are shown. */}
+      {/* Android app only: which backend to use. */}
+      <ServerAddress />
+
       <form onSubmit={handleSubmit(onSubmit)} noValidate className="space-y-5">
         <Message kind="error">{errors.root?.server?.message}</Message>
 

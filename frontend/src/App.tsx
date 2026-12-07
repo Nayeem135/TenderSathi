@@ -4,9 +4,11 @@ import { Navigate, Route, Routes } from "react-router-dom";
 
 import { ProtectedRoute } from "./auth";
 import Layout from "./components/Layout";
+import { IS_NATIVE } from "./native";
 import AboutPage from "./pages/AboutPage";
 import DashboardPage from "./pages/DashboardPage";
 import DiscoverPage from "./pages/DiscoverPage";
+import LandingPage from "./pages/LandingPage";
 import LoginPage from "./pages/LoginPage";
 import ProfilePage from "./pages/ProfilePage";
 import RegisterPage from "./pages/RegisterPage";
@@ -17,7 +19,9 @@ import TendersPage from "./pages/TendersPage";
 export default function App() {
   return (
     <Routes>
-      {/* Pages anyone can open. */}
+      {/* Pages anyone can open. "/" is the public website; the Android app
+          has no need for it and goes straight to the dashboard (or sign-in). */}
+      <Route path="/" element={IS_NATIVE ? <Navigate to="/dashboard" replace /> : <LandingPage />} />
       <Route path="/login" element={<LoginPage />} />
       <Route path="/register" element={<RegisterPage />} />
 
@@ -25,7 +29,7 @@ export default function App() {
           token to /login. Layout adds the navigation bar around each page. */}
       <Route element={<ProtectedRoute />}>
         <Route element={<Layout />}>
-          <Route path="/" element={<DashboardPage />} />
+          <Route path="/dashboard" element={<DashboardPage />} />
           <Route path="/discover" element={<DiscoverPage />} />
           <Route path="/saved" element={<SavedPage />} />
           <Route path="/tenders" element={<TendersPage />} />
@@ -36,7 +40,7 @@ export default function App() {
         </Route>
       </Route>
 
-      {/* Any other address goes to the dashboard. */}
+      {/* Any other address goes to the website. */}
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
   );

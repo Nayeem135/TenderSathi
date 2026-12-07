@@ -36,7 +36,7 @@ function renderPage() {
       <AuthProvider>
         <Routes>
           <Route path="/register" element={<RegisterPage />} />
-          <Route path="/" element={<p>Home page</p>} />
+          <Route path="/dashboard" element={<p>Home page</p>} />
         </Routes>
       </AuthProvider>
     </MemoryRouter>

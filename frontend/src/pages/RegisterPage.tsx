@@ -2,7 +2,7 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm } from "react-hook-form";
 import { Building2, Lock, Mail } from "lucide-react";
-import { Link, Navigate, useNavigate } from "react-router-dom";
+import { Link, Navigate, useLocation, useNavigate } from "react-router-dom";
 
 import { ApiError, errorMessage, register as registerUser } from "../api";
 import { useAuth } from "../auth";
@@ -12,6 +12,7 @@ import Button from "../components/Button";
 import Field from "../components/Field";
 import Message from "../components/Message";
 import PasswordField from "../components/PasswordField";
+import ServerAddress from "../components/ServerAddress";
 
 // The backend names some fields differently from this form.
 const SERVER_FIELD_NAMES: Record<string, keyof RegisterValues> = {
@@ -23,6 +24,8 @@ const SERVER_FIELD_NAMES: Record<string, keyof RegisterValues> = {
 export default function RegisterPage() {
   const { token, login } = useAuth();
   const navigate = useNavigate();
+  // The sign-up card on the website (LandingPage) sends what was typed there.
+  const prefill = (useLocation().state ?? {}) as { email?: string; firmName?: string };
 
   const {
     register,
@@ -33,11 +36,11 @@ export default function RegisterPage() {
     formState: { errors, isSubmitting },
   } = useForm<RegisterValues>({
     resolver: zodResolver(registerSchema),
-    defaultValues: { firmName: "", email: "", password: "", confirm: "" },
+    defaultValues: { firmName: prefill.firmName ?? "", email: prefill.email ?? "", password: "", confirm: "" },
   });
 
   if (token) {
-    return <Navigate to="/" replace />;
+    return <Navigate to="/dashboard" replace />;
   }
 
   async function onSubmit(values: RegisterValues) {
@@ -45,7 +48,7 @@ export default function RegisterPage() {
       await registerUser(values.email, values.password, values.firmName);
       // Registering does not log the user in, so do that now.
       await login(values.email, values.password);
-      navigate("/", { replace: true });
+      navigate("/dashboard", { replace: true });
     } catch (error) {
       if (error instanceof ApiError) {
         // The server can refuse a field too, for example
@@ -62,7 +65,6 @@ export default function RegisterPage() {
 
   return (
     <AuthShell
-      showcase={false}
       title="Create your account"
       subtitle="Register your firm to start checking tenders. Turnover, licences and past contracts can be added later."
       footer={
@@ -74,6 +76,9 @@ export default function RegisterPage() {
         </>
       }
     >
+      {/* Android app only: which backend to use. */}
+      <ServerAddress />
+
       <form onSubmit={handleSubmit(onSubmit)} noValidate className="space-y-5">
         <Message kind="error">{errors.root?.server?.message}</Message>
 
