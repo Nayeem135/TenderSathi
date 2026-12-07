@@ -3,6 +3,7 @@
 from app.models.company import CompanyProfile, PastContract
 from app.models.discovery import NOTICE_CATEGORIES, SAVED_STATUSES, SavedTender, TenderNotice
 from app.models.firm import Firm
+from app.models.reminder import ReminderLog
 from app.models.tender import Condition, EligibilityResult, Tender
 from app.models.user import User
 
@@ -13,6 +14,7 @@ __all__ = [
     "Firm",
     "NOTICE_CATEGORIES",
     "PastContract",
+    "ReminderLog",
     "SAVED_STATUSES",
     "SavedTender",
     "Tender",
