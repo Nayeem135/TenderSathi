@@ -34,9 +34,9 @@ services:
       # Who may call the API: the website, and the Android app (which runs
       # from http://localhost inside the phone).
       - key: CORS_ORIGINS
-        value: https://tendersathi.onrender.com,http://localhost,https://localhost
+        value: https://tendersathi-6pos.onrender.com,http://localhost,https://localhost
       - key: APP_URL
-        value: https://tendersathi.onrender.com
+        value: https://tendersathi-6pos.onrender.com
       # The free plan's disk is wiped on every restart: keep PDFs in Neon too.
       - key: STORE_FILES_IN_DB
         value: "true"
