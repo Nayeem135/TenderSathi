@@ -7,6 +7,9 @@ os.environ["SCHEDULER_ENABLED"] = "false"
 os.environ["SMTP_HOST"] = ""
 os.environ["GOOGLE_CLIENT_ID"] = ""
 os.environ["APPLE_CLIENT_ID"] = ""
+os.environ["BREVO_API_KEY"] = ""
+# PDFs stay on disk: no copies in the real (for example Neon) database.
+os.environ["STORE_FILES_IN_DB"] = "false"
 
 import pytest
 from fastapi.testclient import TestClient

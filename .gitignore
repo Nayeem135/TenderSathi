@@ -34,3 +34,4 @@ backend/outbox/
 
 # Android app builds (APK files)
 frontend/android-build/
+.neon

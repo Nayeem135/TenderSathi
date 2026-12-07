@@ -1,9 +1,11 @@
 """Sends one email.
 
-With SMTP_HOST set in .env the email goes out through that server (for
-example smtp.gmail.com with an app password, or any provider's SMTP relay).
-Without it, the email is saved as a .eml file in backend/outbox/, which any
-mail program can open, so reminders can be tried without a mail server.
+With BREVO_API_KEY set the email goes out through Brevo's web API, which
+works on hosts that block SMTP (such as Render's free plan). Otherwise, with
+SMTP_HOST set in .env the email goes out through that server (for example
+smtp.gmail.com with an app password, or any provider's SMTP relay).
+Without either, the email is saved as a .eml file in backend/outbox/, which
+any mail program can open, so reminders can be tried without a mail server.
 """
 
 import logging
@@ -11,10 +13,14 @@ import smtplib
 import ssl
 from datetime import datetime, timezone
 from email.message import EmailMessage
-from email.utils import make_msgid
+from email.utils import make_msgid, parseaddr
 from pathlib import Path
 
+import httpx
+
 from app.core.config import settings
+
+BREVO_URL = "https://api.brevo.com/v3/smtp/email"
 
 log = logging.getLogger(__name__)
 
@@ -26,7 +32,33 @@ class MailError(Exception):
 
 
 def delivery_mode() -> str:
-    return "smtp" if settings.smtp_host else "outbox"
+    """"smtp" when real emails go out (through SMTP or Brevo), else "outbox"."""
+    return "smtp" if settings.brevo_api_key or settings.smtp_host else "outbox"
+
+
+def _send_with_brevo(to: str, subject: str, text: str, html: str | None) -> str:
+    name, address = parseaddr(settings.smtp_from)
+    payload: dict = {
+        "sender": {"email": address, **({"name": name} if name else {})},
+        "to": [{"email": to}],
+        "subject": subject,
+        "textContent": text,
+    }
+    if html:
+        payload["htmlContent"] = html
+    try:
+        response = httpx.post(
+            BREVO_URL,
+            json=payload,
+            headers={"api-key": settings.brevo_api_key, "accept": "application/json"},
+            timeout=30,
+        )
+    except httpx.HTTPError as exc:
+        raise MailError(f"Could not send email to {to}: {exc}") from exc
+    if response.status_code >= 300:
+        raise MailError(f"Could not send email to {to}: Brevo answered {response.status_code} {response.text[:200]}")
+    log.info("Email sent to %s through Brevo: %s", to, subject)
+    return f"sent to {to}"
 
 
 def outbox_dir() -> Path:
@@ -48,6 +80,8 @@ def build_message(to: str, subject: str, text: str, html: str | None = None) -> 
 
 def send_email(to: str, subject: str, text: str, html: str | None = None) -> str:
     """Send it, or save it to the outbox. Returns where it went. Raises MailError."""
+    if settings.brevo_api_key:
+        return _send_with_brevo(to, subject, text, html)
     message = build_message(to, subject, text, html)
     if not settings.smtp_host:
         folder = outbox_dir()

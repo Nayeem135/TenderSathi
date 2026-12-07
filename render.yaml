@@ -1,0 +1,71 @@
+# Render Blueprint: puts TenderSathi online for free (see DEPLOY.md).
+#
+#   tendersathi-api  the FastAPI backend (free web service, Singapore)
+#   tendersathi      the website (free static site on Render's CDN)
+#
+# The database is a free Neon Postgres (neon.com), not on Render: Render's
+# free database is deleted after 30 days, Neon's is kept.
+#
+# If Render gives a service a different address (for example because the
+# name is taken, tendersathi-api-x1y2.onrender.com), change the three
+# addresses below to match and push again.
+
+services:
+  - type: web
+    name: tendersathi-api
+    runtime: docker
+    plan: free
+    region: singapore
+    rootDir: backend
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    healthCheckPath: /health
+    envVars:
+      - key: ENVIRONMENT
+        value: production
+      # The Neon connection string, asked for when the Blueprint is created.
+      - key: DATABASE_URL
+        sync: false
+      # Neon's direct (unpooled) address, used for migrations. Optional.
+      - key: DATABASE_URL_UNPOOLED
+        sync: false
+      - key: JWT_SECRET
+        generateValue: true
+      # Who may call the API: the website, and the Android app (which runs
+      # from http://localhost inside the phone).
+      - key: CORS_ORIGINS
+        value: https://tendersathi.onrender.com,http://localhost,https://localhost
+      - key: APP_URL
+        value: https://tendersathi.onrender.com
+      # The free plan's disk is wiped on every restart: keep PDFs in Neon too.
+      - key: STORE_FILES_IN_DB
+        value: "true"
+      - key: GEMINI_API_KEY
+        sync: false
+      # Fresh tenders from e-GP every 6 hours while the API is awake.
+      - key: EGP_SYNC_HOURS
+        value: "6"
+      # Reminder emails. Render's free plan blocks SMTP, so they go through
+      # Brevo's web API. Leave both empty to switch emails off.
+      - key: BREVO_API_KEY
+        sync: false
+      - key: SMTP_FROM
+        sync: false
+
+  - type: web
+    name: tendersathi
+    runtime: static
+    rootDir: frontend
+    buildCommand: npm ci && npm run build
+    staticPublishPath: ./dist
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      # Read when the website is built: where it finds the API.
+      - key: VITE_API_URL
+        value: https://tendersathi-api.onrender.com
+    routes:
+      # Every page (/dashboard, /saved, ...) is served by index.html.
+      - type: rewrite
+        source: /*
+        destination: /index.html

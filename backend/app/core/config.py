@@ -1,7 +1,7 @@
 from functools import lru_cache
 from pathlib import Path
 
-from pydantic import Field, model_validator
+from pydantic import Field, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 # Repo root .env (shared with docker-compose). Inside the container the file
@@ -17,6 +17,9 @@ class Settings(BaseSettings):
 
     environment: str = "development"
     database_url: str = "postgresql+psycopg://capstone:capstone@localhost:5432/capstone"
+    # Neon's direct address (DATABASE_URL is its pooled one). Used for
+    # migrations when set, as Neon recommends; empty = use DATABASE_URL.
+    database_url_unpooled: str = ""
     # Comma-separated origins, e.g. "http://localhost:5173,http://127.0.0.1:5173"
     cors_origins: str = "http://localhost:5173,http://127.0.0.1:5173"
 
@@ -29,6 +32,10 @@ class Settings(BaseSettings):
     # Uploaded tender PDFs. A relative upload_dir is resolved against backend/.
     upload_dir: str = "uploads"
     max_upload_size_mb: int = Field(default=20, gt=0)
+    # Also keep a copy of every PDF in the database (table stored_files).
+    # Needed on hosts whose disk is wiped on every restart, such as Render's
+    # free plan: a PDF missing from the disk is then restored from the copy.
+    store_files_in_db: bool = False
 
     # Condition extraction. With no key, sample conditions are used instead.
     gemini_api_key: str = ""
@@ -71,6 +78,10 @@ class Settings(BaseSettings):
     smtp_starttls: bool = True
     smtp_ssl: bool = False
     outbox_dir: str = "outbox"
+    # Send through Brevo's web API (https://www.brevo.com, free for 300
+    # emails a day) instead of SMTP. For hosts that block SMTP, such as
+    # Render's free plan. SMTP_FROM must be a sender verified in Brevo.
+    brevo_api_key: str = ""
 
     # Whether the background jobs (e-GP import, reminders) run inside the API.
     scheduler_enabled: bool = True
@@ -83,6 +94,21 @@ class Settings(BaseSettings):
     @property
     def cors_origin_list(self) -> list[str]:
         return [o.strip() for o in self.cors_origins.split(",") if o.strip()]
+
+    @property
+    def migration_database_url(self) -> str:
+        return self.database_url_unpooled or self.database_url
+
+    @field_validator("database_url", "database_url_unpooled")
+    @classmethod
+    def _use_psycopg_driver(cls, url: str) -> str:
+        # Hosted databases (Neon, Render, Supabase) hand out addresses that
+        # start with postgres:// or postgresql://. SQLAlchemy would then look
+        # for the psycopg2 driver, but this project installs psycopg 3.
+        for prefix in ("postgres://", "postgresql://"):
+            if url.startswith(prefix):
+                return "postgresql+psycopg://" + url[len(prefix):]
+        return url
 
     @model_validator(mode="after")
     def _no_placeholder_secret_in_production(self) -> "Settings":
