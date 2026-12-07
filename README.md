@@ -29,6 +29,22 @@ alembic upgrade head
 uvicorn app.main:app --reload
 ```
 
+## Run the tests
+
+Neither needs Docker or PostgreSQL: the backend tests use a temporary SQLite database,
+and run with no Gemini key and no network.
+
+```
+cd backend
+pytest              # with the virtual environment active
+
+cd frontend
+npm test
+```
+
+How the backend is designed (password hashing, JWT, how the tables relate) is
+explained in [backend/README.md](backend/README.md).
+
 ## Backend layout
 
 ```
@@ -158,3 +174,32 @@ Reads the public "All tenders" list on e-GP (no login), stores each live notice 
 Importing again updates notices instead of copying them. With `EGP_SYNC_HOURS` above 0
 the API also imports on that schedule. What was checked in e-GP's terms first, and how
 the load is kept light, is at the top of `backend/app/discovery/egp.py`.
+
+## Sign in with Google / Apple
+
+| Endpoint | Body | Success |
+| --- | --- | --- |
+| `GET /api/auth/providers` | — | `200` `{google_client_id, apple_client_id, apple_redirect_uri}` (null = off) |
+| `POST /api/auth/google` | `{credential, firm_name?}` | `200` `{access_token}` |
+| `POST /api/auth/apple` | `{id_token, firm_name?}` | `200` `{access_token}` |
+
+The ID token from Google or Apple is checked against the provider's published keys,
+issuer and audience. A returning user is matched on the provider's user id, then on a
+verified email (which links the accounts). A new user gets `422` with a `firm_name`
+field error until a firm name is sent. Set `GOOGLE_CLIENT_ID` and/or `APPLE_CLIENT_ID`
+in `.env` to switch the buttons on; until then they say the provider is not set up.
+
+## Deadline reminder emails
+
+Each user gets one email when saved tenders they are still working on (`interested` or
+`preparing`) are `REMINDER_DAYS` (default 7, 3 and 1) days from closing. Every
+reminder is logged in `reminder_logs`, so none is sent twice. The API checks every
+`REMINDER_CHECK_MINUTES`.
+
+| Endpoint | Body | Success |
+| --- | --- | --- |
+| `GET /api/notifications/settings` | — | `200` `{email, email_reminders, reminder_days, delivery, server_enabled}` |
+| `PUT /api/notifications/settings` | `{email_reminders}` | `200` settings |
+| `POST /api/notifications/test` | — | `200` sends the reminder email now |
+
+Without `SMTP_HOST` in `.env`, emails are saved to `backend/outbox/` as `.eml` files.
