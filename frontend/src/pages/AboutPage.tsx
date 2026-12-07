@@ -10,13 +10,17 @@ import {
   LayoutDashboard,
   ListChecks,
   ShieldCheck,
+  Smartphone,
   TrendingUp,
   Wallet,
 } from "lucide-react";
 import { Link } from "react-router-dom";
 
 import Card from "../components/Card";
+import { RiverScene } from "../components/authIllustrations";
 import PageHeader from "../components/PageHeader";
+import { IS_NATIVE } from "../native";
+import { isIos, isStandalone } from "../pwa";
 
 const CAPABILITIES = [
   {
@@ -47,12 +51,12 @@ const CAPABILITIES = [
   {
     Icon: Compass,
     title: "Finds new tenders",
-    text: "Browse published notices with a fit score for your firm, and filter by district, value and deadline.",
+    text: "Browse live notices from e-GP with a fit score for your firm, and filter by district, value and deadline.",
   },
   {
     Icon: Bookmark,
     title: "Tracks your bids",
-    text: "Save the promising notices, move each one from interested to submitted, and keep notes for your team.",
+    text: "Save the promising notices, track each bid, and get an email 7, 3 and 1 day before a deadline.",
   },
   {
     Icon: Download,
@@ -84,7 +88,7 @@ const STEPS = [
     Icon: LayoutDashboard,
     title: "Read the report and decide",
     text: "See what is met, fix what is not, and confirm the items that need review.",
-    to: "/",
+    to: "/dashboard",
   },
 ];
 
@@ -94,27 +98,25 @@ const TEAM = [
   { name: "Tonny", role: "Frontend", text: "The web app: every page, the forms, dark mode and the reports." },
 ];
 
-const STACK = ["React", "TypeScript", "Vite", "Tailwind CSS", "FastAPI", "PostgreSQL", "SQLAlchemy", "Google Gemini"];
+const STACK = ["React", "TypeScript", "Vite", "Tailwind CSS", "PWA", "FastAPI", "PostgreSQL", "SQLAlchemy", "Google Gemini"];
 
 export default function AboutPage() {
   return (
     <>
-      <PageHeader title="About TenderSathi" description="What the app does, how to use it, and the project behind it." />
+      <PageHeader picture={RiverScene} title="About TenderSathi" description="What the app does, how to use it, and the project behind it." />
 
       <div className="space-y-6">
         {/* Intro */}
-        <section className="relative overflow-hidden rounded-xl bg-gradient-to-br from-brand-800 via-brand-900 to-[#0b1638] p-7 text-white sm:p-9">
-          <div
-            aria-hidden="true"
-            className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_90%_0%,rgb(147_197_253/0.3),transparent_55%)]"
-          />
+        {/* Pale blue, so it does not run into the navy banner above. */}
+        <section className="relative overflow-hidden rounded-xl border border-brand-100 bg-gradient-to-br from-brand-50 via-white to-brand-50 p-7 sm:p-9 dark:border-line dark:from-brand-500/10 dark:via-surface dark:to-brand-500/5">
+          <div aria-hidden="true" className="absolute inset-y-0 left-0 w-1.5 bg-gradient-to-b from-brand-500 to-brand-800" />
           <div className="relative max-w-3xl">
-            <p className="text-xs font-medium tracking-[0.14em] text-brand-200 uppercase">Tender eligibility, clause by clause</p>
-            <h2 className="mt-2 text-2xl leading-snug font-semibold sm:text-3xl">
+            <p className="text-xs font-medium tracking-[0.14em] text-brand-700 uppercase dark:text-brand-300">Tender eligibility, clause by clause</p>
+            <h2 className="mt-2 text-2xl leading-snug font-semibold text-fg sm:text-3xl">
               TenderSathi helps construction firms in Bangladesh know whether they qualify for a public
               tender, before they spend time and money preparing a bid.
             </h2>
-            <p className="mt-4 leading-relaxed text-brand-100">
+            <p className="mt-4 leading-relaxed text-fg-3">
               A tender document can run to dozens of pages, and missing one qualification clause is
               enough for a bid to be rejected. TenderSathi reads the document, lists every condition,
               and checks each one against your firm's own records, so you can see at a glance where you
@@ -206,6 +208,29 @@ export default function AboutPage() {
               <p className="mt-4 flex items-start gap-2 text-sm text-fg-4">
                 <BrainCircuit aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-accent" />
                 The fit score on Discover uses plain rules, not AI, so it is instant and the same every time.
+              </p>
+            </Card>
+
+            <Card title="On your phone">
+              <p className="flex items-start gap-2 text-sm leading-relaxed text-fg-3">
+                <Smartphone aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-accent" />
+                {IS_NATIVE ? (
+                  <span>You are using the TenderSathi Android app.</span>
+                ) : isStandalone() ? (
+                  <span>You are using the installed TenderSathi app.</span>
+                ) : isIos() ? (
+                  <span>
+                    Install TenderSathi as an app: in Safari tap <span className="font-medium text-fg">Share</span>,
+                    then <span className="font-medium text-fg">Add to Home Screen</span>.
+                  </span>
+                ) : (
+                  <span>
+                    Install TenderSathi as an app: tap <span className="font-medium text-fg">Install app</span> at
+                    the top of the page, or choose <span className="font-medium text-fg">Install app</span> /{" "}
+                    <span className="font-medium text-fg">Add to Home screen</span> in your browser menu. It opens
+                    full screen, like any other app. An Android app (APK) is also available from your team.
+                  </span>
+                )}
               </p>
             </Card>
 

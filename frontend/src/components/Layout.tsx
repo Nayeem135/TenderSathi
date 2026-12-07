@@ -3,19 +3,21 @@
 // - A sidebar on the left with the navigation (wide screens).
 // - A top bar with breadcrumbs ("Tenders › Report") and the account menu.
 // - On a phone the sidebar is hidden; a menu button in the top bar slides
-//   it in over the page.
+//   it in over the page, and a tab bar at the bottom holds the main pages,
+//   as in a phone app.
 import { Bookmark, Building2, ChevronRight, Compass, FileText, Info, LayoutDashboard, Menu, X } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Link, NavLink, Outlet, useLocation } from "react-router-dom";
 
 import { getMe, USE_MOCKS } from "../api";
+import InstallAppButton from "./InstallAppButton";
 import Logo from "./Logo";
 import { ThemeToggle } from "./ThemeSwitcher";
 import UserMenu from "./UserMenu";
 
 // The pages in the menu. To add a page to the navigation, add a line here.
 const LINKS = [
-  { to: "/", label: "Dashboard", Icon: LayoutDashboard, end: true },
+  { to: "/dashboard", label: "Dashboard", Icon: LayoutDashboard, end: true },
   { to: "/discover", label: "Discover", Icon: Compass, end: false },
   { to: "/saved", label: "Saved", Icon: Bookmark, end: false },
   { to: "/tenders", label: "Tenders", Icon: FileText, end: false },
@@ -23,9 +25,40 @@ const LINKS = [
   { to: "/about", label: "About", Icon: Info, end: false },
 ];
 
+// The tabs at the bottom of a phone screen: the pages used most.
+const TABS = LINKS.filter((link) => ["/dashboard", "/discover", "/saved", "/tenders", "/profile"].includes(link.to));
+const TAB_LABELS: Record<string, string> = { "/profile": "Profile" };
+
+function BottomTabs() {
+  return (
+    <nav
+      aria-label="Tabs"
+      className="no-print fixed inset-x-0 bottom-0 z-30 border-t border-line bg-surface/95 pb-[env(safe-area-inset-bottom)] backdrop-blur lg:hidden"
+    >
+      <ul className="mx-auto grid max-w-md grid-cols-5">
+        {TABS.map(({ to, label, Icon, end }) => (
+          <li key={to}>
+            <NavLink
+              to={to}
+              end={end}
+              className={({ isActive }) =>
+                "flex flex-col items-center gap-0.5 py-2 text-[0.6875rem] font-medium " +
+                (isActive ? "text-accent" : "text-fg-4 hover:text-fg")
+              }
+            >
+              <Icon aria-hidden="true" className="size-5" />
+              {TAB_LABELS[to] ?? label}
+            </NavLink>
+          </li>
+        ))}
+      </ul>
+    </nav>
+  );
+}
+
 // The breadcrumb trail for an address: where the user is, and how they got there.
 function breadcrumbs(pathname: string): { label: string; to?: string }[] {
-  if (pathname === "/") return [{ label: "Dashboard" }];
+  if (pathname === "/dashboard") return [{ label: "Dashboard" }];
   if (pathname === "/discover") return [{ label: "Discover" }];
   if (pathname === "/saved") return [{ label: "Saved tenders" }];
   if (pathname === "/tenders") return [{ label: "Tenders" }];
@@ -39,9 +72,9 @@ function breadcrumbs(pathname: string): { label: string; to?: string }[] {
 
 function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
   return (
-    <div className="flex h-full flex-col bg-slate-900">
+    <div className="flex h-full flex-col bg-gradient-to-b from-brand-950 to-brand-900">
       <div className="flex h-14 shrink-0 items-center px-5">
-        <Link to="/" aria-label="TenderSathi home" onClick={onNavigate}>
+        <Link to="/dashboard" aria-label="TenderSathi dashboard" onClick={onNavigate}>
           <Logo inverted />
         </Link>
       </div>
@@ -55,14 +88,14 @@ function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
                 onClick={onNavigate}
                 className={({ isActive }) =>
                   "group flex items-center gap-3 rounded-md px-3 py-2 text-sm font-medium transition-colors " +
-                  (isActive ? "bg-white/10 text-white" : "text-slate-400 hover:bg-white/5 hover:text-white")
+                  (isActive ? "bg-white/15 text-white" : "text-brand-200/80 hover:bg-white/10 hover:text-white")
                 }
               >
                 {({ isActive }) => (
                   <>
                     <Icon
                       aria-hidden="true"
-                      className={`size-[18px] shrink-0 ${isActive ? "text-brand-300" : "text-slate-500 group-hover:text-slate-300"}`}
+                      className={`size-[18px] shrink-0 ${isActive ? "text-brand-300" : "text-brand-300/60 group-hover:text-brand-200"}`}
                     />
                     {label}
                   </>
@@ -72,7 +105,7 @@ function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
           ))}
         </ul>
       </nav>
-      <p className="border-t border-white/10 px-5 py-4 text-xs leading-relaxed text-slate-400">
+      <p className="border-t border-white/10 px-5 py-4 text-xs leading-relaxed text-brand-200/70">
         Results are a first check only. Always read the tender document before you submit a bid.
       </p>
     </div>
@@ -132,9 +165,10 @@ export default function Layout() {
         </div>
       )}
 
-      <div className="lg:pl-60">
+      {/* A pale blue wash behind the pages, like the website. */}
+      <div className="min-h-screen bg-gradient-to-b from-brand-50 via-brand-50/40 to-white lg:pl-60 dark:from-transparent dark:via-transparent dark:to-transparent">
         {/* Top bar: breadcrumbs on the left, account menu on the right. */}
-        <header className="no-print sticky top-0 z-20 border-b border-line bg-surface">
+        <header className="no-print sticky top-0 z-20 border-b border-brand-100 bg-surface dark:border-line pt-[env(safe-area-inset-top)]">
           <div className="flex h-14 items-center gap-3 px-4 sm:px-6 lg:px-8">
             <button
               type="button"
@@ -166,6 +200,7 @@ export default function Layout() {
               </ol>
             </nav>
 
+            <InstallAppButton />
             <ThemeToggle />
             <UserMenu firmName={firmName} email={email} />
           </div>
@@ -179,12 +214,14 @@ export default function Layout() {
         )}
 
         <main
-          className={`mx-auto px-4 py-8 sm:px-6 lg:px-8 ${location.pathname === "/" ? "max-w-[88rem] pb-24" : "max-w-6xl"}`}
+          className={`mx-auto px-4 py-8 pb-28 sm:px-6 lg:px-8 ${location.pathname === "/dashboard" ? "max-w-[96rem] lg:pb-8" : "max-w-6xl lg:pb-8"}`}
         >
           {/* The page for the current address is drawn here. */}
           <Outlet />
         </main>
       </div>
+
+      <BottomTabs />
     </div>
   );
 }

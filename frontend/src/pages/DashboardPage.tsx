@@ -1,493 +1,367 @@
-// DashboardPage: the first page after signing in. It shows the firm's
-// numbers, what is left to set up, the latest result and recent tenders.
-import { ArrowRight, Check, Upload } from "lucide-react";
+// DashboardPage: the first page after signing in. It shows the open tenders
+// in Bangladesh, one card each with the parts that matter for a bid, and on
+// the right a list of tender websites in other countries.
+import { ArrowRight, ExternalLink, Globe2 } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 
 import {
   errorMessage,
   getMe,
-  getProfile,
-  getReport,
-  listContracts,
   listNotices,
-  listSavedTenders,
-  listTenders,
-  type CompanyProfile,
-  type EligibilityReport,
+  NOTICE_CATEGORIES,
   type Notice,
-  type PastContract,
-  type SavedTender,
-  type Tender,
+  type NoticeCategory,
 } from "../api";
-import Card from "../components/Card";
-import DateBadge from "../components/DateBadge";
-import DonutChart, { VERDICT_COLORS } from "../components/DonutChart";
+import { CityScene } from "../components/authIllustrations";
 import EmptyState from "../components/EmptyState";
 import Message from "../components/Message";
-import NewsFeed, { buildNews } from "../components/NewsFeed";
-import Skeleton, { SkeletonRows } from "../components/Skeleton";
-import StatusLabel from "../components/StatusLabel";
-import TenderStatusBadge from "../components/TenderStatusBadge";
-import {
-  deadlineText,
-  formatDeadline,
-  SAVED_STATUS_LABELS,
-} from "../discovery";
-import { formatDate } from "../format";
-import { profileCompleteness } from "../profileCompleteness";
+import { PageBanner } from "../components/PageHeader";
+import Skeleton from "../components/Skeleton";
+import { CATEGORY_LABELS, deadlineText, formatDeadline } from "../discovery";
+import { formatDate, formatLakhCrore } from "../format";
+
+// How many tenders the dashboard shows; the rest are on Discover.
+const TENDERS_SHOWN = 12;
 
 function greeting(): string {
   const hour = new Date().getHours();
-  return hour < 12
-    ? "Good morning"
-    : hour < 17
-      ? "Good afternoon"
-      : "Good evening";
+  return hour < 12 ? "Good morning" : hour < 17 ? "Good afternoon" : "Good evening";
 }
 
-// One figure in the strip under the heading.
-function Figure({
-  label,
-  value,
-  note,
-}: {
-  label: string;
-  value: ReactNode;
-  note: string;
-}) {
+// Each kind of tender has one colour: the line on top of its card and the
+// dot by its name.
+const CATEGORY_COLORS: Record<NoticeCategory, { line: string; dot: string }> = {
+  works: { line: "bg-orange-500", dot: "bg-orange-500" },
+  goods: { line: "bg-emerald-500", dot: "bg-emerald-500" },
+  services: { line: "bg-violet-500", dot: "bg-violet-500" },
+};
+
+// "35000000" -> "৳ 3.5 crore"; "Not stated" when the notice leaves it out.
+function taka(value: string | null): string {
+  const text = formatLakhCrore(value);
+  return text ? `৳ ${text}` : "Not stated";
+}
+
+// One line of the details list: the label on the left, the value on the right.
+function Detail({ label, value }: { label: string; value: ReactNode }) {
+  const missing = value === "Not stated";
   return (
-    <div className="px-5 py-4">
-      <p className="text-sm text-fg-4">{label}</p>
-      <p className="figures mt-1 text-2xl font-medium text-fg">{value}</p>
-      <p className="mt-1 text-xs text-fg-4">{note}</p>
+    <div className="flex items-baseline justify-between gap-4 py-2.5">
+      <dt className="shrink-0 text-sm text-fg-4">{label}</dt>
+      <dd
+        className={`min-w-0 truncate text-right text-sm ${missing ? "text-fg-5" : "font-medium text-fg"}`}
+      >
+        {value}
+      </dd>
     </div>
   );
 }
 
-type Step = {
-  done: boolean;
-  title: string;
-  text: string;
-  to: string;
-  action: string;
-};
-
-function StepItem({ step, number }: { step: Step; number: number }) {
+// How long is left: red in the last days, green otherwise, grey once closed.
+function TimeLeft({ deadline }: { deadline: string }) {
+  const left = deadlineText(deadline);
+  const color = left.closed
+    ? "bg-surface-muted text-fg-4"
+    : left.urgent
+      ? "bg-red-50 text-red-700 ring-1 ring-red-200 dark:bg-red-500/10 dark:text-red-300 dark:ring-red-500/30"
+      : "bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200 dark:bg-emerald-500/10 dark:text-emerald-300 dark:ring-emerald-500/30";
   return (
-    <li className="flex items-start gap-3.5 px-5 py-3.5">
-      <span
-        className={
-          "figures mt-0.5 flex size-6 shrink-0 items-center justify-center rounded-full text-xs " +
-          (step.done
-            ? "bg-brand-700 text-white dark:bg-brand-500"
-            : "border border-line-strong text-fg-4")
-        }
-      >
-        {step.done ? (
-          <Check aria-hidden="true" className="size-3.5" strokeWidth={3} />
-        ) : (
-          number
-        )}
-      </span>
-      <div className="min-w-0 flex-1">
-        <p
-          className={`text-sm font-medium ${step.done ? "text-fg-4" : "text-fg"}`}
-        >
-          <span className="sr-only">{step.done ? "Done: " : "To do: "}</span>
-          {step.title}
-        </p>
-        <p className="mt-0.5 text-sm text-fg-4">{step.text}</p>
-      </div>
-      {!step.done && (
-        <Link
-          to={step.to}
-          className="inline-flex shrink-0 items-center gap-1 text-sm font-medium text-accent hover:underline"
-        >
-          {step.action}
-          <ArrowRight aria-hidden="true" className="size-3.5" />
-        </Link>
-      )}
-    </li>
+    <span className={`shrink-0 rounded-full px-2.5 py-0.5 text-xs font-medium ${color}`}>
+      {left.text}
+    </span>
   );
 }
 
-// The result of the most recent check, as a ring chart and counts.
-function LatestReportCard({ report }: { report: EligibilityReport | null }) {
-  if (!report || report.results.length === 0) {
-    return (
-      <Card title="Latest result" padded={false}>
-        <EmptyState title="Nothing checked yet">
-          Once you check a tender, you'll see at a glance how many conditions
-          you meet.
-        </EmptyState>
-      </Card>
-    );
-  }
-  const count = (status: string) =>
-    report.results.filter((item) => item.status === status).length;
-  const met = count("met");
-  const rows = [
-    { status: "met" as const, value: met },
-    { status: "not_met" as const, value: count("not_met") },
-    { status: "needs_review" as const, value: count("needs_review") },
-  ];
+function TenderCard({ notice }: { notice: Notice }) {
+  const color = CATEGORY_COLORS[notice.category];
+  const years = notice.required_experience_years;
   return (
-    <Card
-      title="Latest result"
-      description={report.tender.title}
-      actions={
-        <Link
-          to={`/tenders/${report.tender.id}/report`}
-          className="text-sm font-medium text-accent hover:underline"
-        >
-          Open report
-        </Link>
-      }
-    >
-      <div className="flex flex-col items-center gap-6 sm:flex-row">
-        <DonutChart
-          segments={rows.map((row) => ({
-            value: row.value,
-            color: VERDICT_COLORS[row.status],
-          }))}
-          centerValue={`${met}/${report.results.length}`}
-          centerLabel="met"
-        />
-        <ul className="w-full divide-y divide-line-subtle">
-          {rows.map((row) => (
-            <li
-              key={row.status}
-              className="flex items-center justify-between py-2"
-            >
-              <StatusLabel status={row.status} />
-              <span className="figures text-fg">{row.value}</span>
-            </li>
-          ))}
-        </ul>
-      </div>
-    </Card>
-  );
-}
-
-// The firm's saved tenders at a glance: how many are at each stage, and
-// which open one closes next.
-function SavedTendersCard({ saved }: { saved: SavedTender[] | null }) {
-  if (saved === null) return null; // could not be loaded; the rest of the page still works
-  const active = saved.filter(
-    (item) => item.status !== "archived" && item.status !== "not_eligible",
-  );
-  const next = active
-    .filter((item) => new Date(item.notice.deadline).getTime() > Date.now())
-    .sort((a, b) => a.notice.deadline.localeCompare(b.notice.deadline))[0];
-  const stages = (["interested", "preparing", "submitted"] as const).map(
-    (status) => ({
-      status,
-      count: saved.filter((item) => item.status === status).length,
-    }),
-  );
-
-  return (
-    <Card
-      title="Saved tenders"
-      actions={
-        <Link
-          to="/saved"
-          className="text-sm font-medium text-accent hover:underline"
-        >
-          Open saved
-        </Link>
-      }
-      padded={false}
-    >
-      {saved.length === 0 ? (
-        <EmptyState title="Nothing saved yet">
-          Bookmark promising notices on{" "}
-          <Link to="/discover" className="text-accent hover:underline">
-            Discover
-          </Link>{" "}
-          to keep track of them here.
-        </EmptyState>
-      ) : (
-        <>
-          <dl className="grid grid-cols-3 divide-x divide-line-subtle border-b border-line-subtle">
-            {stages.map(({ status, count }) => (
-              <div key={status} className="px-4 py-3">
-                <dt className="text-xs text-fg-4">
-                  {SAVED_STATUS_LABELS[status]}
-                </dt>
-                <dd className="figures mt-0.5 text-xl text-fg">{count}</dd>
-              </div>
-            ))}
-          </dl>
-          <div className="px-5 py-3.5">
-            <p className="text-xs text-fg-4">Next deadline</p>
-            {next ? (
-              <>
-                <Link
-                  to={`/discover?notice=${next.notice_id}`}
-                  className="mt-0.5 block truncate text-sm font-medium text-fg hover:text-accent hover:underline"
-                >
-                  {next.notice.title}
-                </Link>
-                <p className="text-sm text-fg-3">
-                  {formatDeadline(next.notice.deadline)}{" "}
-                  <span
-                    className={
-                      "text-xs font-medium " +
-                      (deadlineText(next.notice.deadline).urgent
-                        ? "text-red-700 dark:text-red-400"
-                        : "text-fg-4")
-                    }
-                  >
-                    {deadlineText(next.notice.deadline).text}
-                  </span>
-                </p>
-              </>
-            ) : (
-              <p className="mt-0.5 text-sm text-fg-3">
-                No open deadlines among your saved tenders.
-              </p>
+    <article className="flex flex-col overflow-hidden rounded-xl bg-surface shadow-sm shadow-brand-900/5 ring-1 ring-brand-100 transition hover:-translate-y-0.5 hover:shadow-lg hover:shadow-brand-900/10 hover:ring-brand-300 dark:ring-line dark:hover:ring-brand-500/50">
+      <div className={`h-1 ${color.line}`} aria-hidden="true" />
+      {/* The name of the tender on a pale blue band, the details on white. */}
+      <div className="border-b border-brand-100 bg-gradient-to-b from-brand-50 to-brand-50/30 px-5 pt-4 pb-4 dark:border-line dark:from-brand-500/10 dark:to-transparent">
+        <div className="flex items-center justify-between gap-3 text-xs">
+          <span className="flex items-center gap-1.5 font-semibold tracking-wide text-fg-3 uppercase">
+            <span aria-hidden="true" className={`size-2 rounded-full ${color.dot}`} />
+            {CATEGORY_LABELS[notice.category]}
+            {notice.source === "egp" && (
+              <span className="ml-1 font-medium tracking-normal text-accent normal-case">· e-GP</span>
             )}
+          </span>
+          <span className="figures truncate text-fg-5">{notice.source_ref}</span>
+        </div>
+
+        <h2 className="mt-3 line-clamp-2 min-h-[2.75rem] leading-snug font-semibold text-fg">
+          <Link to={`/discover?notice=${notice.id}`} className="hover:text-accent">
+            {notice.title}
+          </Link>
+        </h2>
+        <p className="mt-1 truncate text-sm text-fg-3" title={notice.procuring_entity}>
+          {notice.procuring_entity}
+        </p>
+      </div>
+
+      <div className="flex flex-1 flex-col px-5 pt-1 pb-5">
+        <dl className="divide-y divide-line-subtle border-b border-line-subtle">
+          <Detail label="Estimated value" value={taka(notice.estimated_value)} />
+          <Detail label="Tender security" value={taka(notice.tender_security)} />
+          <Detail label="Turnover" value={taka(notice.required_turnover)} />
+          <Detail
+            label="Experience"
+            value={years === null ? "Not stated" : `${years} year${years === 1 ? "" : "s"}`}
+          />
+          <Detail label="Location" value={notice.location ?? "Not stated"} />
+          <Detail
+            label="Published"
+            value={notice.published_at ? formatDate(notice.published_at) : "Not stated"}
+          />
+        </dl>
+
+        <div className="mt-4">
+          <div className="flex items-center justify-between gap-3">
+            <p className="text-xs text-fg-4">Deadline</p>
+            <TimeLeft deadline={notice.deadline} />
           </div>
-        </>
-      )}
-    </Card>
+          <p className="mt-1 text-sm font-medium text-fg">{formatDeadline(notice.deadline)}</p>
+        </div>
+
+        <div className="mt-auto flex gap-2 pt-5">
+          <Link
+            to={`/discover?notice=${notice.id}`}
+            className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-md bg-brand-700 px-3.5 py-2 text-sm font-medium text-white hover:bg-brand-800 dark:bg-brand-500 dark:hover:bg-brand-400"
+          >
+            View details
+            <ArrowRight aria-hidden="true" className="size-4" />
+          </Link>
+          {notice.document_url && (
+            <a
+              href={notice.document_url}
+              target="_blank"
+              rel="noreferrer"
+              title={notice.source === "egp" ? "Open on e-GP" : "Open the tender document"}
+              className="inline-flex items-center justify-center rounded-md px-3 text-fg-3 ring-1 ring-line hover:bg-surface-muted hover:text-accent"
+            >
+              <ExternalLink aria-hidden="true" className="size-4" />
+              <span className="sr-only">
+                {notice.source === "egp" ? "Open on e-GP" : "Open the tender document"} (opens in a new tab)
+              </span>
+            </a>
+          )}
+        </div>
+      </div>
+    </article>
+  );
+}
+
+// Official public tender websites of other countries, and of the big
+// international lenders that fund projects in Bangladesh.
+type Portal = { name: string; site: string; url: string };
+
+const PORTAL_GROUPS: { title: string; portals: Portal[] }[] = [
+  {
+    title: "Neighbouring countries",
+    portals: [
+      { name: "India", site: "Central Public Procurement Portal", url: "https://eprocure.gov.in/cppp/" },
+      { name: "Nepal", site: "Bolpatra e-GP", url: "https://www.bolpatra.gov.np/egp/" },
+      { name: "Bhutan", site: "Bhutan e-GP", url: "https://www.egp.gov.bt/" },
+      { name: "Sri Lanka", site: "PROMISE e-GP", url: "https://www.promise.lk/" },
+      { name: "Pakistan", site: "Public Procurement Regulatory Authority", url: "https://www.ppra.org.pk/" },
+    ],
+  },
+  {
+    title: "Asia and Pacific",
+    portals: [
+      { name: "Singapore", site: "GeBIZ", url: "https://www.gebiz.gov.sg/" },
+      { name: "Malaysia", site: "ePerolehan", url: "https://www.eperolehan.gov.my/" },
+      { name: "Australia", site: "AusTender", url: "https://www.tenders.gov.au/" },
+    ],
+  },
+  {
+    title: "Europe and America",
+    portals: [
+      { name: "United Kingdom", site: "Contracts Finder", url: "https://www.contractsfinder.service.gov.uk/" },
+      { name: "European Union", site: "Tenders Electronic Daily", url: "https://ted.europa.eu/" },
+      { name: "United States", site: "SAM.gov", url: "https://sam.gov/" },
+      { name: "Canada", site: "CanadaBuys", url: "https://canadabuys.canada.ca/" },
+    ],
+  },
+  {
+    title: "International lenders",
+    portals: [
+      { name: "World Bank", site: "Project procurement notices", url: "https://projects.worldbank.org/en/projects-operations/procurement" },
+      { name: "Asian Development Bank", site: "ADB tenders", url: "https://www.adb.org/projects/tenders" },
+      { name: "United Nations", site: "UN Global Marketplace", url: "https://www.ungm.org/Public/Notice" },
+    ],
+  },
+];
+
+function OtherCountriesBox() {
+  return (
+    <section
+      aria-labelledby="other-countries"
+      className="overflow-hidden rounded-xl bg-surface shadow-sm shadow-brand-900/5 ring-1 ring-brand-100 dark:ring-line"
+    >
+      <div className="bg-gradient-to-br from-brand-700 via-brand-800 to-brand-950 px-5 py-5 text-white">
+        <h2 id="other-countries" className="flex items-center gap-2 font-semibold">
+          <Globe2 aria-hidden="true" className="size-4 text-brand-200" />
+          Tenders in other countries
+        </h2>
+        <p className="mt-1 text-sm text-brand-100">Official tender websites outside Bangladesh.</p>
+      </div>
+      {PORTAL_GROUPS.map((group) => (
+        <div key={group.title} className="border-t border-line-subtle py-2 first-of-type:border-t-0">
+          <h3 className="px-5 pt-2 pb-1 text-[0.7rem] font-semibold tracking-wider text-brand-700 uppercase dark:text-brand-300">
+            {group.title}
+          </h3>
+          <ul>
+            {group.portals.map((portal) => (
+              <li key={portal.name}>
+                <a
+                  href={portal.url}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="group flex items-center gap-3 px-5 py-1.5 hover:bg-brand-50 dark:hover:bg-brand-500/10"
+                >
+                  <span className="min-w-0 flex-1">
+                    <span className="block text-sm text-fg group-hover:text-accent">{portal.name}</span>
+                    <span className="block truncate text-xs text-fg-4">{portal.site}</span>
+                  </span>
+                  <ExternalLink aria-hidden="true" className="size-3.5 shrink-0 text-fg-5 group-hover:text-accent" />
+                  <span className="sr-only">(opens in a new tab)</span>
+                </a>
+              </li>
+            ))}
+          </ul>
+        </div>
+      ))}
+    </section>
   );
 }
 
 export default function DashboardPage() {
   const [firmName, setFirmName] = useState("");
-  const [profile, setProfile] = useState<CompanyProfile | null>(null);
-  const [contracts, setContracts] = useState<PastContract[]>([]);
-  const [tenders, setTenders] = useState<Tender[]>([]);
-  const [latestReport, setLatestReport] = useState<EligibilityReport | null>(
-    null,
-  );
-  // null until loaded, and stays null if it fails, so the card hides
-  // itself instead of breaking the dashboard.
-  const [saved, setSaved] = useState<SavedTender[] | null>(null);
-  // The newest published notices, for the news column.
-  const [newNotices, setNewNotices] = useState<Notice[]>([]);
-  const [isNewsLoading, setIsNewsLoading] = useState(true);
+  const [category, setCategory] = useState<NoticeCategory | "">("");
+  const [notices, setNotices] = useState<Notice[]>([]);
+  const [total, setTotal] = useState(0);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState("");
 
-  // Load everything at once, then the report of the newest checked tender.
   useEffect(() => {
-    Promise.all([getMe(), getProfile(), listContracts(), listTenders()])
-      .then(async ([me, loadedProfile, loadedContracts, loadedTenders]) => {
-        setFirmName(me.firm?.name ?? "");
-        setProfile(loadedProfile);
-        setContracts(loadedContracts);
-        setTenders(loadedTenders);
-        const newest = loadedTenders.find(
-          (tender) => tender.status === "analyzed",
-        );
-        if (newest) setLatestReport(await getReport(newest.id));
-      })
-      .catch((problem) => setError(errorMessage(problem)))
-      .finally(() => setIsLoading(false));
-    listSavedTenders({ sort: "deadline" })
-      .then(setSaved)
-      .catch(() => setSaved(null));
-    // If notices cannot be loaded, the news still shows tips and updates.
-    listNotices({ sort: "newest", page_size: 4 })
-      .then((page) => setNewNotices(page.items))
-      .catch(() => setNewNotices([]))
-      .finally(() => setIsNewsLoading(false));
+    getMe()
+      .then((me) => setFirmName(me.firm?.name ?? ""))
+      .catch(() => setFirmName(""));
   }, []);
 
-  const completeness = profileCompleteness(profile);
-  const analyzed = tenders.filter((tender) => tender.status === "analyzed");
-  const waiting = tenders.length - analyzed.length;
+  // Open tenders, closing soonest first, of the chosen kind.
+  useEffect(() => {
+    let current = true;
+    setIsLoading(true);
+    setError("");
+    listNotices({ sort: "deadline", category, page_size: TENDERS_SHOWN })
+      .then((page) => {
+        if (!current) return;
+        setNotices(page.items);
+        setTotal(page.total);
+      })
+      .catch((problem) => current && setError(errorMessage(problem)))
+      .finally(() => current && setIsLoading(false));
+    return () => {
+      current = false;
+    };
+  }, [category]);
 
-  const steps: Step[] = [
-    {
-      done: completeness === 100,
-      title: "Fill in the company profile",
-      text: `Turnover, liquid assets, years in business, trade licence, TIN and BIN. ${completeness}% filled in.`,
-      to: "/profile",
-      action: "Profile",
-    },
-    {
-      done: contracts.length > 0,
-      title: "Record past contracts",
-      text: 'Needed for the "similar works" clause in most tenders.',
-      to: "/profile#contracts",
-      action: "Add",
-    },
-    {
-      done: tenders.length > 0,
-      title: "Upload a tender document",
-      text: "The PDF downloaded from e-GP or the procuring entity.",
-      to: "/tenders",
-      action: "Upload",
-    },
-    {
-      done: analyzed.length > 0,
-      title: "Run the check",
-      text: "Each qualification criterion is marked met, not met or to check by hand.",
-      to: "/tenders",
-      action: "Tenders",
-    },
-  ];
-  const stepsDone = steps.filter((step) => step.done).length;
-
-  // One friendly sentence about where the firm stands right now.
-  const notMet =
-    latestReport?.results.filter((item) => item.status === "not_met").length ??
-    0;
-  const status =
-    tenders.length === 0
-      ? "Let's get your first tender checked. It only takes a few minutes."
-      : waiting > 0
-        ? `You have ${waiting} tender${waiting === 1 ? "" : "s"} waiting to be checked.`
-        : notMet > 0
-          ? `Your latest tender has ${notMet} condition${notMet === 1 ? "" : "s"} to sort out before you bid.`
-          : "You're all caught up. Nice work.";
+  const allLink = category ? `/discover?category=${category}` : "/discover";
 
   return (
-    <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_20rem]">
+    <div className="grid gap-8 xl:grid-cols-[minmax(0,1fr)_18rem] xl:gap-12 2xl:gap-16">
       <div className="min-w-0 space-y-6">
-        <div className="flex flex-wrap items-end justify-between gap-4">
-          <div>
-            <p className="text-sm text-fg-4">{greeting()}</p>
-            {isLoading ? (
-              <Skeleton className="mt-2 h-8 w-56" />
-            ) : (
-              <h1 className="mt-1 text-2xl font-semibold text-fg">
-                {firmName || "Overview"}
-              </h1>
-            )}
-            {!isLoading && <p className="mt-1 text-fg-3">{status}</p>}
+        {/* The banner: the website's navy and blue, with a picture behind. */}
+        <PageBanner picture={CityScene} narrow>
+          <div className="flex flex-wrap items-end justify-between gap-4">
+            <div>
+              <p className="text-sm text-brand-200">
+                {greeting()}
+                {firmName && `, ${firmName}`}
+              </p>
+              <h1 className="mt-1 text-3xl font-semibold tracking-tight text-white">Tenders in Bangladesh</h1>
+              <p className="mt-1.5 text-brand-100">
+                {isLoading
+                  ? "Finding open tenders…"
+                  : `${total} open tender${total === 1 ? "" : "s"}, closing soonest first.`}
+              </p>
+            </div>
+            <Link
+              to={allLink}
+              className="inline-flex items-center gap-1.5 rounded-md bg-white px-4 py-2 text-sm font-medium text-brand-800 shadow-sm hover:bg-brand-50"
+            >
+              Search all tenders
+              <ArrowRight aria-hidden="true" className="size-4" />
+            </Link>
           </div>
-          <Link
-            to="/tenders"
-            className="inline-flex items-center gap-2 rounded-md bg-brand-700 px-4 py-2 text-sm font-medium text-white hover:bg-brand-800 dark:bg-brand-500 dark:hover:bg-brand-400"
-          >
-            <Upload aria-hidden="true" className="size-4" />
-            Upload tender
-          </Link>
-        </div>
+
+          <div role="group" aria-label="Kind of tender" className="mt-6 flex flex-wrap gap-2">
+            {(["", ...NOTICE_CATEGORIES] as const).map((value) => {
+              const active = category === value;
+              return (
+                <button
+                  key={value || "all"}
+                  type="button"
+                  aria-pressed={active}
+                  onClick={() => setCategory(value)}
+                  className={
+                    "rounded-full px-4 py-1.5 text-sm font-medium transition " +
+                    (active
+                      ? "bg-white text-brand-800 shadow-sm"
+                      : "bg-white/10 text-white ring-1 ring-white/25 hover:bg-white/20")
+                  }
+                >
+                  {value ? CATEGORY_LABELS[value] : "All"}
+                </button>
+              );
+            })}
+          </div>
+        </PageBanner>
 
         <Message kind="error">{error}</Message>
 
         {isLoading ? (
-          <Skeleton className="h-28 rounded-lg" />
+          <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+            {[0, 1, 2, 3, 4, 5].map((i) => (
+              <Skeleton key={i} className="h-[27rem] rounded-xl" />
+            ))}
+          </div>
+        ) : notices.length === 0 && !error ? (
+          <div className="rounded-xl bg-surface ring-1 ring-line">
+            <EmptyState title="No open tenders right now">
+              New notices from e-GP are added every few hours. Check back soon.
+            </EmptyState>
+          </div>
         ) : (
-          <div className="grid divide-y divide-line rounded-lg border border-line bg-surface sm:grid-cols-3 sm:divide-x sm:divide-y-0">
-            <Figure
-              label="Tenders uploaded"
-              value={tenders.length}
-              note={
-                tenders.length
-                  ? `Last on ${formatDate(tenders[0].uploaded_at)}`
-                  : "None yet"
-              }
-            />
-            <Figure
-              label="Checked"
-              value={analyzed.length}
-              note={waiting ? `${waiting} not checked yet` : "All up to date"}
-            />
-            <Figure
-              label="Profile filled in"
-              value={`${completeness}%`}
-              note={`${contracts.length} past contract${contracts.length === 1 ? "" : "s"} on record`}
-            />
+          <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+            {notices.map((notice) => (
+              <TenderCard key={notice.id} notice={notice} />
+            ))}
           </div>
         )}
 
-        <div className="grid gap-6 lg:grid-cols-2">
-          <div>
-            <Card
-              title={stepsDone === steps.length ? "Setup complete" : "Setup"}
-              description={
-                stepsDone === steps.length
-                  ? "Everything is in place. Keep your profile up to date after each audit."
-                  : `${stepsDone} of ${steps.length} done. Finish these and your reports will be far more accurate.`
-              }
-              padded={false}
+        {!isLoading && total > notices.length && (
+          <div className="text-center">
+            <Link
+              to={allLink}
+              className="inline-flex items-center gap-2 rounded-md bg-brand-700 px-5 py-2.5 text-sm font-medium text-white shadow-sm hover:bg-brand-800 dark:bg-brand-500 dark:hover:bg-brand-400"
             >
-              <ol className="divide-y divide-line-subtle">
-                {steps.map((step, index) => (
-                  <StepItem key={step.title} step={step} number={index + 1} />
-                ))}
-              </ol>
-            </Card>
+              See all {total} tenders
+              <ArrowRight aria-hidden="true" className="size-4" />
+            </Link>
           </div>
-
-          <div className="space-y-6">
-            {isLoading ? (
-              <Skeleton className="h-64 rounded-lg" />
-            ) : (
-              <LatestReportCard report={latestReport} />
-            )}
-
-            {!isLoading && <SavedTendersCard saved={saved} />}
-
-            <Card
-              title="Recent tenders"
-              actions={
-                tenders.length > 0 && (
-                  <Link
-                    to="/tenders"
-                    className="text-sm font-medium text-accent hover:underline"
-                  >
-                    All tenders
-                  </Link>
-                )
-              }
-              padded={false}
-            >
-              {isLoading ? (
-                <SkeletonRows rows={2} label="Loading tenders…" />
-              ) : tenders.length === 0 ? (
-                <EmptyState title="No tenders uploaded">
-                  Got a tender you're thinking of bidding on? Upload it and
-                  we'll go through it with you.
-                </EmptyState>
-              ) : (
-                <ul className="divide-y divide-line-subtle">
-                  {tenders.slice(0, 5).map((tender) => (
-                    <li key={tender.id}>
-                      <Link
-                        to={
-                          tender.status === "analyzed"
-                            ? `/tenders/${tender.id}/report`
-                            : "/tenders"
-                        }
-                        className="flex items-center justify-between gap-3 px-5 py-3 hover:bg-surface-muted"
-                      >
-                        <div className="min-w-0">
-                          <p className="truncate text-sm font-medium text-fg">
-                            {tender.title}
-                          </p>
-                          <p className="text-xs text-fg-4">
-                            {formatDate(tender.uploaded_at)}
-                          </p>
-                        </div>
-                        <TenderStatusBadge status={tender.status} />
-                      </Link>
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </Card>
-          </div>
-        </div>
+        )}
       </div>
 
-      {/* News on the right; under everything else on narrower screens. */}
+      {/* On the right on wide screens; under the tenders on narrower ones. */}
       <aside className="xl:sticky xl:top-20 xl:self-start">
-        <NewsFeed
-          items={buildNews(newNotices, saved ?? [])}
-          isLoading={isNewsLoading}
-        />
+        <OtherCountriesBox />
       </aside>
-
-      <DateBadge />
     </div>
   );
 }

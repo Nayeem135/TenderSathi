@@ -5,6 +5,7 @@
 import { useEffect } from "react";
 import { useLocation } from "react-router-dom";
 
+import { EquipmentScene } from "../components/authIllustrations";
 import PageHeader from "../components/PageHeader";
 import PastContracts from "../components/PastContracts";
 import ProfileForm from "../components/ProfileForm";
@@ -26,6 +27,7 @@ export default function ProfilePage() {
   return (
     <>
       <PageHeader
+        picture={EquipmentScene}
         title="Company profile"
         description="Tenders are checked against these figures, so keep them in line with your latest audited accounts."
       />

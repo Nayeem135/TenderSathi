@@ -18,10 +18,12 @@ import Card from "../components/Card";
 import DonutChart, { VERDICT_COLORS } from "../components/DonutChart";
 import EmptyState from "../components/EmptyState";
 import Message from "../components/Message";
+import { ChecklistScene } from "../components/authIllustrations";
 import PageHeader from "../components/PageHeader";
 import Skeleton from "../components/Skeleton";
 import StatusLabel, { STATUS_LOOKS } from "../components/StatusLabel";
-import { csvFileName, downloadCsv, reportToCsv } from "../exportCsv";
+import { csvFileName, reportToCsv, saveCsv } from "../exportCsv";
+import { IS_NATIVE } from "../native";
 import { formatCategory, formatDate } from "../format";
 
 type Filter = "all" | EligibilityStatus;
@@ -159,12 +161,13 @@ export default function ReportPage() {
   return (
     <>
       <PageHeader
+        picture={ChecklistScene}
         title="Eligibility report"
         description={
           tender ? (
             <>
-              <span className="font-medium text-fg">{tender.title}</span>
-              <span className="text-fg-5"> · </span>uploaded {formatDate(tender.uploaded_at)}
+              <span className="font-medium text-white print:text-black">{tender.title}</span>
+              <span className="text-brand-300"> · </span>uploaded {formatDate(tender.uploaded_at)}
             </>
           ) : undefined
         }
@@ -174,22 +177,29 @@ export default function ReportPage() {
               <Button
                 variant="secondary"
                 icon={<Download aria-hidden="true" className="size-4" />}
-                onClick={() => {
+                onClick={async () => {
                   // In document order, like the tender itself.
                   const inOrder = [...results].sort((a, b) => a.id - b.id);
-                  downloadCsv(csvFileName(tender?.title ?? ""), reportToCsv(inOrder));
-                  toast.success("CSV downloaded");
+                  try {
+                    const how = await saveCsv(csvFileName(tender?.title ?? ""), reportToCsv(inOrder));
+                    if (how === "downloaded") toast.success("CSV downloaded");
+                  } catch {
+                    toast.error("The CSV could not be shared.");
+                  }
                 }}
               >
-                Download CSV
+                {IS_NATIVE ? "Share CSV" : "Download CSV"}
               </Button>
-              <Button
-                variant="secondary"
-                icon={<Printer aria-hidden="true" className="size-4" />}
-                onClick={() => window.print()}
-              >
-                Print
-              </Button>
+              {/* The Android app cannot print; sharing the CSV covers it. */}
+              {!IS_NATIVE && (
+                <Button
+                  variant="secondary"
+                  icon={<Printer aria-hidden="true" className="size-4" />}
+                  onClick={() => window.print()}
+                >
+                  Print
+                </Button>
+              )}
             </>
           )
         }

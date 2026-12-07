@@ -124,7 +124,11 @@ export function deadlineText(deadline: string, now: Date = new Date()): { text: 
   const left = new Date(deadline).getTime() - now.getTime();
   if (left <= 0) return { text: "Closed", urgent: false, closed: true };
   const days = Math.floor(left / DAY);
-  if (days === 0) return { text: "Closes today", urgent: true, closed: false };
+  if (days === 0) {
+    // Under a day left can still be tomorrow, e.g. noon tomorrow seen at 2 pm.
+    const today = new Date(deadline).toDateString() === now.toDateString();
+    return { text: today ? "Closes today" : "Closes tomorrow", urgent: true, closed: false };
+  }
   return { text: `${days} day${days === 1 ? "" : "s"} left`, urgent: days < 3, closed: false };
 }
 

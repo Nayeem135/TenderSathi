@@ -20,6 +20,7 @@ import ConditionsTable from "../components/ConditionsTable";
 import ConfirmDialog from "../components/ConfirmDialog";
 import EmptyState from "../components/EmptyState";
 import Message from "../components/Message";
+import { BlueprintScene } from "../components/authIllustrations";
 import PageHeader from "../components/PageHeader";
 import { SkeletonRows } from "../components/Skeleton";
 import Spinner from "../components/Spinner";
@@ -117,6 +118,7 @@ export default function TendersPage() {
   return (
     <>
       <PageHeader
+        picture={BlueprintScene}
         title="Tenders"
         description="Upload the tender document, run the check, then read the report clause by clause."
       />

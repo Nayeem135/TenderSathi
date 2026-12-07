@@ -23,6 +23,7 @@ import Message from "../components/Message";
 import NoticeCard from "../components/NoticeCard";
 import NoticeDrawer from "../components/NoticeDrawer";
 import NoticeFilters from "../components/NoticeFilters";
+import { PortScene } from "../components/authIllustrations";
 import PageHeader from "../components/PageHeader";
 import Skeleton from "../components/Skeleton";
 import { hasFilters, NOTICES_PER_PAGE, readNoticeQuery, readOpenNotice, writeNoticeQuery } from "../discovery";
@@ -229,6 +230,7 @@ export default function DiscoverPage() {
   return (
     <>
       <PageHeader
+        picture={PortScene}
         title="Discover tenders"
         description="Published notices from procuring entities across Bangladesh, scored against your company profile. Save the ones worth a closer look."
       />

@@ -245,7 +245,7 @@ export default function NoticeDrawer({
                       : `${notice.required_experience_years} years`}
                   </Fact>
                   <Fact label="Source">
-                    <span className="capitalize">{notice.source}</span>
+                    {notice.source === "egp" ? "e-GP (live)" : <span className="capitalize">{notice.source}</span>}
                   </Fact>
                 </dl>
               </section>
@@ -291,7 +291,7 @@ export default function NoticeDrawer({
                 rel="noopener noreferrer"
                 className="ml-auto inline-flex items-center gap-1.5 text-sm font-medium text-accent hover:underline"
               >
-                Original document
+                {notice.source === "egp" ? "View on e-GP" : "Original document"}
                 <ExternalLink aria-hidden="true" className="size-3.5" />
                 <span className="sr-only">(opens in a new tab)</span>
               </a>

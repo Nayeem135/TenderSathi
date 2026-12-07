@@ -21,6 +21,7 @@ import EmptyState from "../components/EmptyState";
 import FitBadge from "../components/FitBadge";
 import Message from "../components/Message";
 import NoteEditor from "../components/NoteEditor";
+import { RailScene } from "../components/authIllustrations";
 import PageHeader from "../components/PageHeader";
 import ReminderSettings from "../components/ReminderSettings";
 import { SkeletonRows } from "../components/Skeleton";
@@ -162,6 +163,7 @@ export default function SavedPage() {
   return (
     <>
       <PageHeader
+        picture={RailScene}
         title="Saved tenders"
         description="Track the notices you're considering: move each one along as your bid progresses and keep notes for your team."
         actions={

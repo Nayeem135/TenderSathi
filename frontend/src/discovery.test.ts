@@ -87,6 +87,10 @@ describe("deadlines", () => {
     expect(deadlineText(at(-1000), now)).toEqual({ text: "Closed", urgent: false, closed: true });
   });
 
+  it("says tomorrow when under a day is left but the date has changed", () => {
+    expect(deadlineText(at(20 * 60 * 60 * 1000), now)).toEqual({ text: "Closes tomorrow", urgent: true, closed: false });
+  });
+
   it("calls a deadline upcoming within seven days, while still open", () => {
     expect(isUpcoming(at(6 * DAY), now)).toBe(true);
     expect(isUpcoming(at(8 * DAY), now)).toBe(false);

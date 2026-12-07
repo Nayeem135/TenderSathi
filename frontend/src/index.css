@@ -3,8 +3,9 @@
 @import "tailwindcss";
 
 /* "dark:" classes apply when <html> has the class "dark". The theme switch
-   (src/theme.tsx) adds or removes that class. */
-@custom-variant dark (&:where(.dark, .dark *));
+   (src/theme.tsx) adds or removes that class. They never apply inside
+   .light-scope (the public website), which always stays light. */
+@custom-variant dark (&:where(.dark, .dark *):not(:where(.light-scope, .light-scope *)));
 
 /* The app's own design settings. Changing a value here changes it
    everywhere.
@@ -41,10 +42,11 @@
   --color-brand-950: #172554;
 
   /* Backgrounds, from the page itself to the most raised element. */
-  --color-canvas: #f8fafc; /* the page behind everything */
+  /* Light mode leans blue, like the website: pale blue greys, not plain greys. */
+  --color-canvas: #f4f7fe; /* the page behind everything */
   --color-surface: #ffffff; /* cards, inputs, menus */
-  --color-surface-muted: #f8fafc; /* table headers, hovered rows */
-  --color-surface-subtle: #f1f5f9; /* chips, tracks of bars */
+  --color-surface-muted: #f4f7fe; /* table headers, hovered rows */
+  --color-surface-subtle: #e9f0fc; /* chips, tracks of bars */
   --color-surface-strong: #e2e8f0; /* loading placeholders */
 
   /* Text, from most to least important. */
@@ -55,10 +57,10 @@
   --color-fg-5: #94a3b8;
   --color-fg-6: #cbd5e1;
 
-  /* Borders and dividing lines. */
-  --color-line: #e2e8f0;
-  --color-line-subtle: #f1f5f9;
-  --color-line-strong: #cbd5e1;
+  /* Borders and dividing lines, tinted blue. */
+  --color-line: #dbe4f4;
+  --color-line-subtle: #edf2fb;
+  --color-line-strong: #c3d2ec;
 
   /* The brand colour as used on a surface: links, highlights, icon badges. */
   --color-accent: #1d4ed8;
@@ -91,6 +93,30 @@
   --color-accent-strong: #bfdbfe;
   --color-accent-soft: #172554;
   --color-accent-line: #1e3a8a;
+}
+
+/* The public website (LandingPage) is always white and blue, like the logo,
+   even when the app itself is in dark mode. */
+.light-scope {
+  color-scheme: light;
+  --color-canvas: #f8fafc;
+  --color-surface: #ffffff;
+  --color-surface-muted: #f8fafc;
+  --color-surface-subtle: #f1f5f9;
+  --color-surface-strong: #e2e8f0;
+  --color-fg: #0f172a;
+  --color-fg-2: #334155;
+  --color-fg-3: #475569;
+  --color-fg-4: #64748b;
+  --color-fg-5: #94a3b8;
+  --color-fg-6: #cbd5e1;
+  --color-line: #e2e8f0;
+  --color-line-subtle: #f1f5f9;
+  --color-line-strong: #cbd5e1;
+  --color-accent: #1d4ed8;
+  --color-accent-strong: #1e3a8a;
+  --color-accent-soft: #eff6ff;
+  --color-accent-line: #bfdbfe;
 }
 
 @layer base {
