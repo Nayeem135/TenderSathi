@@ -55,6 +55,31 @@ class Settings(BaseSettings):
     apple_client_id: str = ""
     apple_redirect_uri: str = ""
 
+    # ---- deadline reminder emails (app/notifications/) ----
+    reminders_enabled: bool = True
+    # Days before the deadline at which a reminder goes out.
+    reminder_days: str = "7,3,1"
+    # Minutes between two reminder checks while the API runs.
+    reminder_check_minutes: int = Field(default=60, gt=0)
+    # Without SMTP_HOST, emails are written to backend/outbox/ as .eml files
+    # instead of being sent, so reminders can be tried without a mail server.
+    smtp_host: str = ""
+    smtp_port: int = 587
+    smtp_username: str = ""
+    smtp_password: str = ""
+    smtp_from: str = "TenderSathi <no-reply@tendersathi.local>"
+    smtp_starttls: bool = True
+    smtp_ssl: bool = False
+    outbox_dir: str = "outbox"
+
+    # Whether the background jobs (e-GP import, reminders) run inside the API.
+    scheduler_enabled: bool = True
+
+    @property
+    def reminder_day_list(self) -> list[int]:
+        days = {int(d) for d in self.reminder_days.split(",") if d.strip().isdigit()}
+        return sorted(d for d in days if d > 0)
+
     @property
     def cors_origin_list(self) -> list[str]:
         return [o.strip() for o in self.cors_origins.split(",") if o.strip()]

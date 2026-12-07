@@ -2,7 +2,9 @@ import os
 
 # Must be set before the app (and its settings) are imported.
 os.environ.setdefault("JWT_SECRET", "test-secret-test-secret-test-secret-0000")
-# No real Google or Apple sign-in, whatever .env says.
+# No background jobs, and no real e-mail, Google or Apple, whatever .env says.
+os.environ["SCHEDULER_ENABLED"] = "false"
+os.environ["SMTP_HOST"] = ""
 os.environ["GOOGLE_CLIENT_ID"] = ""
 os.environ["APPLE_CLIENT_ID"] = ""
 
