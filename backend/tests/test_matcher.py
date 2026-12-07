@@ -48,6 +48,7 @@ def llm(monkeypatch):
     any numeric condition reaching it is a test failure waiting to be noticed
     via `llm.prompts`."""
     monkeypatch.setattr(settings, "gemini_api_key", "test-key")
+    monkeypatch.setattr(matcher, "MAX_PARALLEL_BATCHES", 1)  # prompts in a fixed order
     prompts = []
 
     def fake(prompt):
@@ -148,6 +149,46 @@ LIQUID = cond("Liquid assets or available credit facilities of at least 75 lakh.
 def test_liquid_assets(llm, assets, expected):
     assert one(LIQUID, ProfileData(liquid_assets=assets)).status == expected
     assert llm.prompts == []
+
+
+def test_text_batches_sent_in_parallel_keep_each_verdict_with_its_condition(monkeypatch):
+    monkeypatch.setattr(matcher, "MAX_PARALLEL_BATCHES", 4)
+    monkeypatch.setattr(matcher, "LLM_BATCH_SIZE", 3)
+
+    def echo(prompt):
+        sent = json.loads(prompt)["conditions"]
+        return json.dumps(
+            {"results": [{"index": c["index"], "verdict": "met", "reason": c["text"]} for c in sent]}
+        )
+
+    monkeypatch.setattr(matcher, "_generate_json", echo)
+    conditions = [cond(f"Document number {n} must be submitted.") for n in range(11)]
+
+    outcomes = evaluate(conditions, ProfileData(), TODAY)
+
+    assert [o.reason for o in outcomes] == [c.text for c in conditions]
+
+
+@pytest.mark.parametrize(
+    "text, value, unit, category",
+    [
+        # Seen in a real PKSF tender: a deadline, not an amount of money.
+        ("Liquid assets substantiated by audit reports or credit lines issued "
+         "within 28 days of the tender date.", 28, "days", "liquid_assets"),
+        ("Working capital of 10 percent of the tender price.", 10, "percent", "liquid_assets"),
+        ("Annual turnover of at least 150% of the estimated cost.", 150, "%", "turnover"),
+        ("Similar works completed within the last 6 months.", 6, "months", "similar_contracts"),
+    ],
+)  # fmt: skip
+def test_days_and_percentages_are_never_compared_as_money(llm, text, value, unit, category):
+    condition = cond(text, value, unit, category)
+
+    outcome = one(condition, ProfileData(liquid_assets=80 * LAKH, annual_turnover=400 * LAKH))
+
+    # Read by the text check instead of the arithmetic, which would have
+    # compared the firm's money with "28" and called it met.
+    assert [c["text"] for c in llm.prompts[0]["conditions"]] == [text]
+    assert outcome.status == NEEDS_REVIEW
 
 
 # --- years of experience ------------------------------------------------------

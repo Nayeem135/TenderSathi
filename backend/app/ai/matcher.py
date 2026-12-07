@@ -19,6 +19,7 @@ match_tender() calls it when no profile is passed in.
 import json
 import re
 from collections.abc import Iterable
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 from datetime import date
 from decimal import Decimal
@@ -36,7 +37,9 @@ NOT_MET = "not_met"
 NEEDS_REVIEW = "needs_review"
 
 # Text conditions sent to the LLM per request.
-LLM_BATCH_SIZE = 20
+LLM_BATCH_SIZE = 10
+# Batches sent to Gemini at the same time (kept small for a free API key).
+MAX_PARALLEL_BATCHES = 4
 
 
 # --- firm data ----------------------------------------------------------------
@@ -310,6 +313,12 @@ def _check_contracts(condition: Condition, profile: ProfileData, today: date) ->
     return Outcome(NOT_MET, f"Required: {requirement}. Only {found}.")
 
 
+# Units that are not an amount of money, a count or years: "submit within 28
+# days", "5 percent of the contract price". Comparing those with the firm's
+# money figures would give a wrong verdict, so they go to the text check.
+_NOT_AN_AMOUNT = re.compile(r"\b(?:days?|weeks?|months?|hours?|percent(?:age)?|per\s*cent)\b|%")
+
+
 def _is_money_threshold(condition: Condition) -> bool:
     unit = (condition.unit or "").lower()
     return not _is_years(unit) and not re.search(_CONTRACT_NOUN, unit)
@@ -323,6 +332,8 @@ def _numeric_check(condition: Condition):
     wrong category still gets arithmetic rather than the LLM.
     """
     if condition.numeric_value is None:
+        return None
+    if _NOT_AN_AMOUNT.search((condition.unit or "").lower()):
         return None
     category = condition.category
     text = condition.text.lower()
@@ -360,6 +371,10 @@ reason that cites the profile data you relied on.
 - uncertain: the profile does not contain enough information, or it is
   ambiguous. Prefer uncertain over guessing.
 Never assume facts that are not in the profile.
+A condition that asks nothing of the bidder, or says something is not
+required (for example "tenderers shall not be required to have past
+experience" or "no tender security is required"), is met: the company
+cannot fail it, whatever the profile says.
 """
 
 _RESPONSE_SCHEMA = {
@@ -453,10 +468,15 @@ def _check_text(conditions: list[Condition], profile: ProfileData) -> list[Outco
         return [
             Outcome(NEEDS_REVIEW, "Not checked automatically (no Gemini API key is set); review it manually.")
         ] * len(conditions)
-    outcomes: list[Outcome] = []
-    for start in range(0, len(conditions), LLM_BATCH_SIZE):
-        outcomes += _check_text_batch(conditions[start : start + LLM_BATCH_SIZE], profile)
-    return outcomes
+    batches = [conditions[start : start + LLM_BATCH_SIZE] for start in range(0, len(conditions), LLM_BATCH_SIZE)]
+    workers = max(1, min(MAX_PARALLEL_BATCHES, len(batches)))
+    if workers == 1:
+        per_batch = [_check_text_batch(batch, profile) for batch in batches]
+    else:
+        # Several batches at once; results keep the conditions' order.
+        with ThreadPoolExecutor(max_workers=workers) as pool:
+            per_batch = list(pool.map(lambda batch: _check_text_batch(batch, profile), batches))
+    return [outcome for outcomes in per_batch for outcome in outcomes]
 
 
 # --- entry point --------------------------------------------------------------
