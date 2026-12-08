@@ -1,6 +1,6 @@
 # Render Blueprint: puts TenderSathi online for free (see DEPLOY.md).
 #
-#   tendersathi-api  the FastAPI backend (free web service, Singapore)
+#   tendersathi-api  the FastAPI backend (free web service, Oregon, US)
 #   tendersathi      the website (free static site on Render's CDN)
 #
 # The database is a free Neon Postgres (neon.com), not on Render: Render's
@@ -15,7 +15,10 @@ services:
     name: tendersathi-api
     runtime: docker
     plan: free
-    region: singapore
+    # Not Singapore: Google refuses Gemini requests from Render's Singapore
+    # servers ("User location is not supported"). Render can't move a
+    # service to another region, so a change here needs a new service.
+    region: oregon
     rootDir: backend
     dockerfilePath: ./Dockerfile
     dockerContext: .

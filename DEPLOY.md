@@ -7,7 +7,7 @@ kept online.
 | Part | Where | Cost |
 |---|---|---|
 | Database | [Neon](https://neon.com) free plan: Postgres, 1 GB, kept forever | free, no card |
-| Backend API | [Render](https://render.com) free web service, Singapore | free |
+| Backend API | [Render](https://render.com) free web service, Oregon (US) | free |
 | Website | Render free static site (worldwide CDN) | free |
 
 Render's own free database is deleted after 30 days, so the database is on
@@ -23,7 +23,8 @@ tells Render what to build.
 
 1. Sign up at https://neon.com (a GitHub or Google account works).
 2. **Create project**: name `tendersathi`, Postgres 17, region
-   **AWS Asia Pacific (Singapore)** (the same region as the backend).
+   **AWS US West 2 (Oregon)** (the same region as the backend, so every
+   database query stays short).
 3. On the project dashboard, click **Connect** and copy the connection
    string. It looks like
    `postgresql://neondb_owner:...@ep-...ap-southeast-1.aws.neon.tech/neondb?sslmode=require`.
@@ -52,6 +53,28 @@ If Render gave a service a different address (for example
 real addresses into `render.yaml` (`CORS_ORIGINS`, `APP_URL`,
 `VITE_API_URL`) and into `VITE_NATIVE_API_URL` in `frontend/.env`, then push
 again.
+
+### If the tender check says "Google refused the Gemini request"
+
+Google decides where a request comes from by the server's internet address,
+and it refuses Gemini requests from Render's Singapore servers ("User
+location is not supported for the API use"), even though Singapore is on
+its list of supported countries. That is why the backend runs in Oregon.
+Render can't move an existing service to another region, so a backend
+made in Singapore has to be made again:
+
+1. In Render, open `tendersathi-api` → **Settings** → **Delete Web
+   Service**. (Copy its environment values first; `render.yaml` asks for
+   them again. The database is on Neon and is not touched.)
+2. Open the Blueprint and click **Manual sync**. Render creates
+   `tendersathi-api` again, now in Oregon, and asks for the values from
+   step 3 above.
+3. If the new address is different, update the addresses as described
+   above, push, and rebuild the website.
+
+A Singapore database still works with an Oregon backend; each query just
+takes about 0.2 seconds longer. To run the tender check before then, start
+the backend on your own computer: Gemini accepts requests from there.
 
 ## 4. Tenders on the dashboard
 
