@@ -114,6 +114,11 @@ _RESPONSE_SCHEMA = {
 class ExtractionError(Exception):
     """Gemini could not be reached or its reply was not usable."""
 
+    def __init__(self, message: str, *, retryable: bool = True) -> None:
+        super().__init__(message)
+        # False when asking again can't help (e.g. Google blocks the location).
+        self.retryable = retryable
+
 
 class NoTextError(ExtractionError):
     """The PDF has no text to extract from, usually because it is scanned."""
@@ -195,7 +200,7 @@ def _generate_json(section_text: str) -> str:
     try:
         return gemini.generate_json(_SYSTEM_INSTRUCTION, section_text, _RESPONSE_SCHEMA)
     except gemini.GeminiError as exc:
-        raise ExtractionError(str(exc)) from exc
+        raise ExtractionError(str(exc), retryable=exc.retryable) from exc
 
 
 def _generate_with_retry(section_text: str) -> str:
@@ -204,8 +209,8 @@ def _generate_with_retry(section_text: str) -> str:
     for wait in (*REQUEST_RETRY_WAITS, None):
         try:
             return _generate_json(section_text)
-        except ExtractionError:
-            if wait is None:
+        except ExtractionError as exc:
+            if wait is None or not exc.retryable:
                 raise
             time.sleep(wait)
     raise AssertionError("unreachable")

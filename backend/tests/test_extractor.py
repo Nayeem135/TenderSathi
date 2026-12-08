@@ -7,6 +7,7 @@ import pytest
 from sqlalchemy import select
 
 from app.ai import extractor
+from app.ai import gemini as gemini_api
 from app.ai.extractor import (
     ExtractionError,
     extract_conditions,
@@ -221,6 +222,20 @@ def test_request_failing_every_time_saves_nothing(db_session, tender, gemini, mo
     assert db_session.scalars(select(Condition)).all() == []
 
 
+def test_blocked_location_is_not_tried_again(db_session, tender, gemini, monkeypatch):
+    attempts = []
+
+    def blocked(section_text):
+        attempts.append(section_text)
+        raise ExtractionError("Google refused the Gemini request", retryable=False)
+
+    monkeypatch.setattr(extractor, "_generate_json", blocked)
+
+    with pytest.raises(ExtractionError, match="refused"):
+        extract_conditions(db_session, tender)
+    assert len(attempts) == 1
+
+
 def test_pdf_without_text_raises(db_session, tender, gemini, tmp_path):
     blank = pymupdf.open()
     blank.new_page()
@@ -273,3 +288,20 @@ def test_sample_conditions_use_every_numeric_category():
     categories = {c.category for c in load_sample_conditions()}
 
     assert {"experience", "turnover", "liquid_assets", "similar_contracts", "tender_security"} <= categories
+
+
+def test_location_refusal_becomes_a_clear_error_that_is_not_retried(monkeypatch):
+    class Refusing:
+        class interactions:
+            @staticmethod
+            def create(**kwargs):
+                raise RuntimeError(
+                    "Error code: 400 - {'error': {'message': 'User location is not "
+                    "supported for the API use.', 'code': 'invalid_request'}}"
+                )
+
+    monkeypatch.setattr(gemini_api, "_client", lambda: Refusing)
+
+    with pytest.raises(gemini_api.GeminiLocationError, match="server's location") as raised:
+        gemini_api.generate_json("system", "text", {"type": "object"})
+    assert raised.value.retryable is False
